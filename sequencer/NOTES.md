@@ -2217,6 +2217,29 @@ W16. Browser NEW FROM STYLE in DUB TECHNO: T5 PADS, T6 PERC (drum grid,
     shaker/rim/conga/bell lanes), T7 SYNTH, T8 ARP all play; matches setup 1
     of the starter pack. Lock a track first: it stays.
 
+W17. Timing (since PR 54): Ableton as the clock, a TECHNO or HOUSE drum
+    track on T1 sending to a Drum Rack, 4 bars of 16th hats. Play for a few
+    minutes while clicking round the page and opening EXPORT MIDI: the hats
+    stay tight, no flams or wobble. Change Ableton's tempo while it plays:
+    Genvolve follows without a hiccup. Stop: no note hangs. If everything is
+    tight but a constant few ms late, set Bus 2's MIDI Clock Sync Delay a few
+    ms negative. A track with SHUFFLE, NEVER ON GRID, SPREAD or offsets on
+    the STEP page is meant to sit off the grid: check with those off.
+
+Timing in the browser (PR 54): Ableton's clock used to run a clock's first
+engine tick only when the clock message reached the page, and its notes went
+to Web MIDI stamped with that clock's arrival time, already past, so they
+went out "now": late by however busy the page was (drawing, garbage
+collection), a few ms and different every time. Steps start on a clock, so
+drums wobbled most. clock.js now locks on to Ableton's clock (tempo smoothed
+from the gaps, phase pulled 25% towards each arrival) and works ticks out
+50 ms early, up to 2 clocks past the last clock, with each note stamped with
+the time it is due. Stop and lost clock send their notes off after anything
+already sent early. Only the note on Start's own first clock can still be a
+little late. test_web 3b simulates a busy page (clocks seen 0-15 ms late, the
+odd 30 ms stall): the old code sent 64 of 64 notes late, the new one none,
+all within 1.5 ms of the grid.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

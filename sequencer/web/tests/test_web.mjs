@@ -45,7 +45,7 @@ const MS_CLOCK = 60000 / (120 * 24);
   const clocks = 24 * 4 * 8;
   for (let k = 0; k < clocks; k++) { clock.midiIn([0xF8], t); t += MS_CLOCK; clock.pump(t - 1); }
   ok(core.playing(), 'playing after Start + clock');
-  ok(core.tickPos() === clocks * 4, `4 engine ticks a clock (${core.tickPos()})`);
+  ok(core.tickPos() > (clocks - 1) * 4 && core.tickPos() <= (clocks + 1) * 4, `4 engine ticks a clock, at most 2 clocks ahead (${core.tickPos()})`);
   ok(!sent.some((e) => e.m[0] >= 0xF8 || e.m[0] === 0xFA), 'sends no clock or Start back to Ableton');
   const ons = noteOns(sent);
   const chans = new Set(ons.map((e) => e.m[0] & 15));
@@ -78,6 +78,66 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(ons.length === 2, `two notes on T1 (${ons.length})`);
   ok(ons[0] && Math.abs(ons[0].t - 5000) < 0.01, `step 1 on the first clock (${ons[0] && ons[0].t})`);
   ok(ons[1] && Math.abs(ons[1].t - (5000 + 24 * MS_CLOCK)) < 0.01, `step 5 one beat later (${ons[1] && ons[1].t})`);
+}
+
+// 3b. Ableton clock reaching a busy page late: notes still go out on time.
+// Clocks are stamped when they arrive (timeStamp) but the page only sees
+// them 0-15 ms later; the pump runs every 5 ms with the odd 30 ms stall.
+// Every note must be handed to Web MIDI before it is due, on a steady grid.
+{
+  const { core, clock } = await fresh();
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (core.x.gv_step_on(t, i)) core.x.gv_toggle(t, i);
+  for (let i = 0; i < 16; i++) core.x.gv_toggle(0, i);   // T1: every 16th
+  let now = 0, rnd = 12345;
+  const rand = () => ((rnd = (rnd * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const log = [];
+  clock.send = (m, t) => log.push({ m, t, at: now });
+  const T0 = 2000, CLOCKS = 24 * 4 * 4;               // 4 bars
+  const events = [{ at: T0, ts: T0, d: [0xFA] }];
+  for (let k = 0; k < CLOCKS; k++) {
+    const ts = T0 + k * MS_CLOCK + (rand() - 0.5) * 0.6;  // CoreMIDI stamps: well under 1 ms off
+    events.push({ at: ts + rand() * 15, ts, d: [0xF8] });
+  }
+  events.sort((a, b) => a.at - b.at);
+  let e = 0, nextPump = 0;
+  while (e < events.length) {
+    if (events[e].at <= nextPump) { now = events[e].at; clock.midiIn(events[e].d, events[e].ts); e++; continue; }
+    now = nextPump; clock.pump(now);
+    nextPump += rand() < 0.02 ? 30 : 5;
+  }
+  const ons = noteOns(log).filter((x) => (x.m[0] & 15) === 0);
+  // (the note on Start's own first clock cannot be known before that clock arrives)
+  const late = ons.slice(1).filter((x) => x.t < x.at - 0.01);
+  ok(ons.length >= 60, `T1 16ths played (${ons.length})`);
+  ok(late.length === 0, `notes handed out before they are due (${late.length} late of ${ons.length - 1})`);
+  const devs = ons.map((x, k) => x.t - (T0 + k * 6 * MS_CLOCK));
+  const worst = Math.max(...devs.map(Math.abs));
+  ok(worst < 1.5, `16ths within 1.5 ms of the clock grid (worst ${worst.toFixed(2)} ms)`);
+  // Stop: notes off go after anything sent early
+  const lastOn = Math.max(...log.map((x) => x.t));
+  log.length = 0;
+  clock.midiIn([0xFC], now);
+  const off = log.find((x) => (x.m[0] & 0xF0) === 0xB0 && x.m[1] === 123);
+  ok(off && off.t > lastOn, 'Stop: notes off after the last note sent ahead');
+}
+
+// 3c. Ableton changes tempo mid-bar (120 -> 90): Genvolve stays locked,
+// never more than 2 clocks ahead or 1 behind, and time only goes forward.
+{
+  const { core, clock, sent } = await fresh();
+  let t = 1000, worstLead = 0;
+  clock.midiIn([0xFA], t);
+  for (let k = 0; k < 24 * 16; k++) {
+    clock.midiIn([0xF8], t);
+    const lead = core.tickPos() - (k + 1) * 4;
+    worstLead = Math.max(worstLead, Math.abs(lead));
+    t += k < 24 * 8 ? MS_CLOCK : 60000 / (90 * 24);
+    for (let p = t - 15; p < t; p += 5) clock.pump(p);
+  }
+  ok(worstLead <= 8, `tempo change: engine within 2 clocks of Ableton (${worstLead} ticks)`);
+  const times = sent.filter((e) => (e.m[0] & 0xF0) === 0x90).map((e) => e.t);
+  ok(times.every((x, k) => k === 0 || x >= times[k - 1] - 0.01), 'tempo change: note times only go forward');
 }
 
 // 4. Song Position Pointer + Continue
