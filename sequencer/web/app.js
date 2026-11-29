@@ -2,6 +2,7 @@
 // code (genvolve.wasm, see core.js); this file draws it, takes the clicks and
 // talks Web MIDI.
 import { loadCore, spareCore, P, KIND, TRACKS, STEPS, LANES } from './core.js';
+import { SET_PREFIX, decodeSet, setLink } from './share.js';
 import { renderTracks, renderSong, renderScene, storedScenes, songBars, writeMidi, writeZip, trackName } from './midifile.js';
 import { Clock } from './clock.js';
 
@@ -1083,6 +1084,29 @@ function download() {
   say('SAVED genvolve.pat: RENAME IT seq4h.pat FOR THE HANDHELD');
 }
 
+// ---------------------------------------------------------------- share
+const shareBase = () => location.origin + location.pathname;
+async function openShare() {
+  const link = await setLink(core.save(), shareBase());
+  $('sharelink').value = link;
+  setTxt($('sharesize'), `LINK: ${link.length} CHARACTERS`);
+  $('share').hidden = false;
+}
+// A #set= link: load the set (while the page is open: as one UNDO step).
+async function openSharedHash(live) {
+  if (!location.hash.startsWith(SET_PREFIX)) return null;
+  const code = location.hash.slice(SET_PREFIX.length);
+  history.replaceState(null, '', location.pathname + location.search);   // a reload does not load it again
+  let text;
+  try { text = await decodeSet(code); } catch (e) { say('THAT LINK IS NOT A WHOLE GENVOLVE SET (CUT SHORT?)'); return null; }
+  if (!live) return text;
+  let okLoad = false;
+  edit(() => { okLoad = core.loadKeep(text); });
+  if (okLoad) { clock.applySync(); say('OPENED THE SHARED SET (UNDO GOES BACK TO YOURS)'); }
+  else say('THAT LINK IS NOT A WHOLE GENVOLVE SET');
+  return text;
+}
+
 // ---------------------------------------------------------------- MIDI export
 let spare = null;
 function loopText() {
@@ -1225,6 +1249,14 @@ function wire() {
   };
   $('helpbtn').onclick = () => { $('help').hidden = !$('help').hidden; };
   $('helpclose').onclick = () => { $('help').hidden = true; };
+  $('sharebtn').onclick = () => { if ($('share').hidden) openShare(); else $('share').hidden = true; };
+  $('sclose').onclick = () => { $('share').hidden = true; };
+  $('sharecopy').onclick = async () => {
+    try { await navigator.clipboard.writeText($('sharelink').value); say('LINK COPIED'); }
+    catch (e) { $('sharelink').select(); say('PRESS CMD+C TO COPY THE LINK'); }
+  };
+  $('sharepat').onclick = download;
+  addEventListener('hashchange', () => guard('shared set', () => openSharedHash(true)));
   $('exportbtn').onclick = () => { if ($('export').hidden) openExport(); else $('export').hidden = true; };
   $('xclose').onclick = () => { $('export').hidden = true; };
   $('xgo').onclick = exportMidi;
@@ -1290,7 +1322,15 @@ async function main() {
   localStorage.setItem(BOOT_KEY, String(Date.now()));
   setTimeout(() => localStorage.removeItem(BOOT_KEY), 10000);
   if (/[?&]restore\b/.test(location.search) && localStorage.getItem(SAVE_KEY + '.unsafe')) saved = localStorage.getItem(SAVE_KEY + '.unsafe');
-  if (saved && core.load(saved)) lastSaved = saved;
+  // a shared link: its set, with the visitor's own kept for ?restore
+  let shared = await openSharedHash(false);
+  if (shared && core.load(shared)) {
+    if (saved) localStorage.setItem(SAVE_KEY + '.unsafe', saved);
+    dirty = true;
+  } else {
+    if (shared) { shared = null; say('THAT LINK IS NOT A WHOLE GENVOLVE SET'); }
+    if (saved && core.load(saved)) lastSaved = saved;
+  }
   clock = new Clock(core, send);
   clock.sendClock = prefs.sendClock;
   clock.mode = prefs.mode;
@@ -1329,7 +1369,8 @@ async function main() {
   };
   requestAnimationFrame(frame);
   window.genvolve = { core, clock };   // for the tests and the console
-  if (died && !safe) say('LAST VISIT STOPPED EARLY: STARTED WITH A FRESH PATTERN (OPEN THE PAGE WITH ?restore TO GET IT BACK)');
+  if (shared) say('OPENED A SHARED SET. YOURS IS KEPT: OPEN THE PAGE WITH ?restore TO GET IT BACK');
+  else if (died && !safe) say('LAST VISIT STOPPED EARLY: STARTED WITH A FRESH PATTERN (OPEN THE PAGE WITH ?restore TO GET IT BACK)');
 }
 
 main().catch((e) => {

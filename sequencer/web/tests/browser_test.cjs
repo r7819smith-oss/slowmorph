@@ -306,6 +306,26 @@ const fakeMidi = () => {
   await page.dblclick('#cardsbar');
   ok(Math.abs((await cardsH()) - h0) < 6, 'double-click: the usual split again');
 
+  // SHARE: a link with the whole set opens it in another browser; theirs is kept
+  await page.click('#sharebtn');
+  await page.waitForFunction(() => document.getElementById('sharelink').value.includes('#set='));
+  const link = await page.$eval('#sharelink', (e) => e.value);
+  const mine = await page.evaluate(() => window.genvolve.core.save());
+  await page.click('#sclose');
+  const ctx2 = await browser.newContext({ viewport: { width: 1500, height: 1000 } });
+  const p2 = await ctx2.newPage();
+  const errs2 = [];
+  p2.on('pageerror', (e) => errs2.push(e.message));
+  await p2.addInitScript(fakeMidi);
+  await p2.addInitScript(() => { if (!sessionStorage.getItem('s')) { sessionStorage.setItem('s', '1'); localStorage.setItem('genvolve.pat', 'seq4h 1\nbpm 91\n'); localStorage.setItem('genvolve.seenHelp', '1'); } });
+  await p2.goto(link);
+  await p2.waitForFunction(() => window.genvolve);
+  const got = await p2.evaluate(() => ({ save: window.genvolve.core.save(), hash: location.hash, kept: localStorage.getItem('genvolve.pat.unsafe') }));
+  ok(got.save === mine, `SHARE link opens the same set (${link.length} characters)`);
+  ok(got.hash === '' && /bpm 91/.test(got.kept || ''), 'the link is taken off the address, their own set kept for ?restore');
+  ok(errs2.length === 0, `no errors opening a shared link ${errs2.join(' | ')}`);
+  await ctx2.close();
+
   ok(/^BUILD \d\d \w{3} \d{4} \d\d:\d\d \w+$|^BUILD LOCAL$/.test(await page.$eval('#build', (e) => e.textContent)), 'build stamp in the header');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
   await browser.close();

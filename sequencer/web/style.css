@@ -235,3 +235,4 @@ nav #out, nav #in { max-width: 140px; }
 .lanegrid .lc.cc b { background: #4fc3f7; }
 .lanegrid .lc.ph { outline: 1px solid var(--play); }
 .editor #rolllane { position: sticky; bottom: -10px; background: #14151e; z-index: 2; padding: 2px 0 10px; }
+#sharelink { flex: 1 1 auto; min-width: 300px; font-size: 11px; }
