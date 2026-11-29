@@ -86,6 +86,7 @@ int  live_drum_step(Seq *s, int t, int idx, uint8_t vel[SEQ_LANES]);
  * half of each bar and closed hats on every step, its kick as written.
  * Stopping the fill puts the track straight back. */
 void live_fill(Seq *s, int t, int on);
+void live_set_auto_fill(Seq *s, int every, int all);   /* AUTO FILL: 0 (off), 2, 4, 8 or 16 bars; all = every track, else drums */
 int  live_busy(const Seq *s, int t);   /* DENSITY (or later a fill) changes what track t plays */
 
 /* ARRANGE. With it on, Start begins at section 1 (its scene recalled before

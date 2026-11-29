@@ -358,6 +358,29 @@ EXPORT void gv_roll_click(int t, int i, int note) {
     else if (!S.playing) seq_audition(&S, S.track[t].channel, note, st->vel);
 }
 
+/* ---- variation (LIVE tab) ----
+ * MUTATE: one pass of evolution at `amount` % on track t (or every track,
+ * t < 0), with the track's EVOLVE kinds (pitch, rhythm and velocity if none
+ * are ticked; never REGENERATE or the pull back). Locked tracks and locked
+ * steps stay. AUTO FILL: live_set_auto_fill. */
+EXPORT void gv_mutate(int t, int amount) {
+    remember("MUTATE");
+    for (int k = t < 0 ? 0 : t; k < (t < 0 ? SEQ_TRACKS : t + 1) && k < SEQ_TRACKS; k++) {
+        SeqTrack *tr = &S.track[k];
+        if (tr->locked || (t < 0 && !track_used(k))) continue;
+        EvolveSettings keep = tr->evo;
+        tr->evo.amount = (uint8_t)clampi(amount, 1, 100);
+        tr->evo.kinds &= (uint8_t)~EVO_REGEN;
+        if (!(tr->evo.kinds & (EVO_PITCH | EVO_RHYTHM | EVO_VEL | EVO_ROTATE | EVO_PROB | EVO_OFFSET))) tr->evo.kinds |= EVO_PITCH | EVO_RHYTHM | EVO_VEL;
+        tr->evo.pull = 0;
+        gen_evolve_bar(&S, k);
+        tr->evo = keep;
+    }
+}
+EXPORT int gv_auto_fill(void) { return S.live.fill_every; }
+EXPORT int gv_auto_fill_all(void) { return S.live.fill_all; }
+EXPORT void gv_set_auto_fill(int every, int all) { live_set_auto_fill(&S, every, all); }
+
 /* ---- a MIDI keyboard into the pattern (browser only) ----
  * gv_rec_note writes a played note into track t. Playing: on the step nearest
  * to when it was played (`ahead` = how many ticks the engine has already run
@@ -946,7 +969,7 @@ EXPORT char *gv_inbuf(int n) {
     return INBUF;
 }
 /* Load what the page put in gv_inbuf. Keeps playing in place. 0 = loaded. */
-EXPORT int gv_load(int n) {
+static int load_text(int n, int keep_hist) {
     if (!INBUF) return -1;
     static Seq tmp;
     seq_init(&tmp, send_cb, NULL);
@@ -963,7 +986,8 @@ EXPORT int gv_load(int n) {
     S.transport_out = transport;
     S.playing = playing;
     S.tick = tick;
-    hist_clear(&H);
+    if (!keep_hist) hist_clear(&H);
+    else snprintf(U.what, sizeof U.what, "A/B");
     memset(ROLE, 0, sizeof ROLE);
     for (int t = 0; t < SEQ_TRACKS; t++) RSTYLE[t] = (uint8_t)S.style;
     for (const char *p = INBUF; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
@@ -975,3 +999,6 @@ EXPORT int gv_load(int n) {
     }
     return 0;
 }
+EXPORT int gv_load(int n) { return load_text(n, 0); }
+/* The same, as one change UNDO can take back (A/B). */
+EXPORT int gv_load_keep(int n) { return load_text(n, 1); }

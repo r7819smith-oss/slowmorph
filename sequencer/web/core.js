@@ -124,6 +124,14 @@ export class Core {
     new Uint8Array(this.x.memory.buffer, p, bytes.length).set(bytes);
     return this.x.gv_load(bytes.length) === 0;
   }
+  // the same, kept in UNDO (A/B)
+  loadKeep(text) {
+    const bytes = this.enc.encode(text);
+    const p = this.x.gv_inbuf(bytes.length);
+    if (!p) return false;
+    new Uint8Array(this.x.memory.buffer, p, bytes.length).set(bytes);
+    return this.x.gv_load_keep(bytes.length) === 0;
+  }
   styles() { const n = this.x.gv_style_count(), a = []; for (let k = 0; k < n; k++) a.push(this.str(this.x.gv_style_name(k))); return a; }
   trackName(t) { return this.str(this.x.gv_track_name(t)); }
   laneName(l) { return this.str(this.x.gv_lane_name(l)); }

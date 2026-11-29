@@ -233,6 +233,29 @@ const fakeMidi = () => {
   await page.selectOption('#keysmode', 'play');
   await page.selectOption('#keysin', '');
 
+  // VARIATION on the LIVE tab: A/B flips keep each version; MUTATE; AUTO FILL
+  await page.keyboard.press('l');
+  const a0 = await page.evaluate(() => window.genvolve.core.save());
+  await page.click('#abB');
+  await page.evaluate(() => window.genvolve.core.x.gv_toggle(0, 7));
+  const b0 = await page.evaluate(() => window.genvolve.core.save());
+  await page.click('#abA');
+  const backA = await page.evaluate(() => window.genvolve.core.save());
+  await page.click('#abB');
+  const backB = await page.evaluate(() => window.genvolve.core.save());
+  ok(b0 !== a0 && backA === a0 && backB === b0, 'A/B: B is a copy to change, flipping keeps both');
+  ok(await page.$eval('#abB', (e) => e.classList.contains('cur')), 'B shown as playing');
+  await page.click('#abA');
+  await page.fill('#mutamt', '50');
+  await page.click('#mutgo');
+  ok(await page.evaluate(() => window.genvolve.core.save()) !== a0, 'MUTATE changes the pattern');
+  await page.click('#undo');
+  ok(await page.evaluate(() => window.genvolve.core.save()) === a0, 'and UNDO takes it back');
+  await page.selectOption('#afevery', '4');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_auto_fill()) === 4, 'AUTO FILL every 4 bars');
+  await page.selectOption('#afevery', '0');
+  await page.keyboard.press('n');
+
   // one screen: on a laptop-sized window the page does not scroll; the
   // piano roll and the cards fold away, the other takes the room, and the
   // choice is kept
