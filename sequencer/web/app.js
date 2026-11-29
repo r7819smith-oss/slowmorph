@@ -87,8 +87,9 @@ function trackLabel(t, isLane) {
   const d = document.createElement('div');
   d.className = 'tlabel';
   d.innerHTML = `<span class="tn"></span><span class="tg"></span>` +
-    `<button class="m" title="Mute">M</button><button class="s" title="Solo">S</button><button class="l" title="Lock">L</button>` +
-    (isLane ? '' : `<button class="roll" title="Roll a new pattern (R)">&#10227;</button>`);
+    (isLane ? `<button class="m" data-help="Mute this lane.">M</button><button class="s" data-help="Solo this lane: while any lane is soloed only soloed lanes play.">S</button><button class="l" data-help="Lock this lane: rolls and evolution leave its hits alone.">L</button>`
+            : `<button class="m" data-help="Mute this track.">M</button><button class="s" data-help="Solo this track: while any track is soloed only soloed tracks play.">S</button><button class="l" data-help="Lock this track: ROLL, EVOLVE, transforms and NEW FROM STYLE leave it alone. Your own edits still work.">L</button>` +
+              `<button class="roll" data-help="Roll: a new pattern from this track's generator (key R).">&#10227;</button>`);
   return d;
 }
 
@@ -99,6 +100,8 @@ function buildGrid() {
     const row = document.createElement('div');
     row.className = 'trow' + (t === 4 ? ' bankgap' : '');
     const lab = trackLabel(t, false);
+    lab.dataset.help = `Track ${t + 1}: channel, instrument and generator. Click to select it: its settings show in the cards below, and its piano roll (or drum lanes) opens under the grid. Keys 1-8 select a track.`;
+    row.dataset.help = 'Steps of the track. Click: switch a step on or off. Shift-click or right-click: select it for the STEP card. Mouse wheel over a note: move it up or down (Shift: an octave). A green box is the step playing now.';
     lab.addEventListener('click', (e) => {
       const b = e.target.closest('button');
       if (!b) { core.x.gv_select(t, core.x.gv_sel_step(), core.x.gv_sel_lane()); return; }
@@ -134,7 +137,7 @@ function buildGrid() {
     const row = document.createElement('div');
     row.className = 'trow lrow';
     const lab = trackLabel(l, true);
-    lab.title = 'Click the name to hear the lane';
+    lab.dataset.help = 'A drum lane. Click its name to hear it. M mute, S solo, L lock.';
     lab.addEventListener('click', (e) => {
       const t = showDrums, b = e.target.closest('button');
       if (t < 0) return;
@@ -180,12 +183,15 @@ const FLAG = (f) => (f & 1 ? 'L' : '') + (f & 4 ? 'x' : '') + (f & 8 ? ':' : '')
 function setCls(el, cls) { if (el.className !== cls) el.className = cls; }
 function setTxt(el, txt) { if (el.textContent !== txt) el.textContent = txt; }
 
+let styleNames = [];
 function drawGrid() {
+  if (!styleNames.length) styleNames = core.styles();
   const x = core.x, st = x.gv_sel_track(), ss = x.gv_sel_step(), sl = x.gv_sel_lane();
   for (let t = 0; t < TRACKS; t++) {
     const len = x.gv_len(t), ph = x.gv_playhead(t), drums = x.gv_type(t) === 1, lab = gridLabels[t];
     setTxt(lab.children[0], 'T' + (t + 1));
-    setTxt(lab.children[1], `CH${x.gv_channel(t) + 1} ${core.trackName(t)}${x.gv_resting(t) ? ' REST' : ''}`);
+    const role = x.gv_role(t), roleTxt = role ? `${core.str(x.gv_role_name(role))}/${styleNames[x.gv_role_style(t)] || ''} ` : '';
+    setTxt(lab.children[1], `CH${x.gv_channel(t) + 1} ${roleTxt}${core.trackName(t)}${x.gv_resting(t) ? ' REST' : ''}`);
     setCls(lab.children[1], 'tg' + (x.gv_evolving(t) ? ' evo' : ''));
     setCls(lab, 'tlabel' + (t === st ? ' sel' : ''));
     setCls(lab.children[2], 'm' + (x.gv_mute(t) ? ' on' : ''));
@@ -245,6 +251,174 @@ function drawGrid() {
   }
 }
 
+
+// What each setting does, shown in the info box at the bottom on hover.
+const HELP = {
+  BPM: 'Tempo in beats a minute. With Ableton as the clock this follows Ableton.',
+  SWING: 'Delays every second 1/16 a little (0-12 ticks) for a shuffled groove.',
+  SCALE: 'The scale every generator uses. KEY CHANGE says what happens to the notes already there.',
+  ROOT: 'The key (root note) of the scale.',
+  KEYMODE: 'When you change SCALE or KEY: KEEP NOTES leaves them, SNAP moves them into the new key, MOVE ALL shifts every note at the next bar.',
+  HARM: 'A chord progression the tracks can follow (each track\'s FOLLOWS HARMONY says how). DRIFT wanders between nearby chords.',
+  HARM_BARS: 'How many bars each chord of the progression lasts.',
+  REALIGN: 'Every this many bars, tracks of different lengths or rates jump back to their step 1 together.',
+  ROLE: 'What this track plays: DRUMS, BASS, PADS, SYNTH or LEAD. With STYLE it picks the generator, range, note lengths and evolution, and makes a new pattern. AS MADE leaves the track as it is.',
+  RSTYLE: 'The style of this track\'s INSTRUMENT, e.g. BASS in FUNK, PADS in AMBIENT. Each track can have its own style. Tempo and key stay the song\'s.',
+  TYPE: 'NOTES: one note (or chord) per step, edited in the piano roll. DRUMS: eight lanes of hits, edited in the drum lanes.',
+  CHANNEL: 'The MIDI channel this track sends on. Set the Ableton track\'s MIDI From channel to match.',
+  LENGTH: 'Steps in the pattern (1-32). Different lengths drift against each other.',
+  RATE: 'How long one step lasts. 1/16 is normal; slower rates stretch the pattern.',
+  VOICES: 'MONO plays one note at a time. POLY plays chords and lets notes ring over each other.',
+  FOLLOW: 'How the track follows HARMONY: MOVE shifts the whole line, CHORD TONES moves notes to the chord, ROOT plays the chord\'s root (for bass).',
+  CHORD: 'Stack a chord on every note the track plays (the pattern itself is unchanged).',
+  SWELL: 'A slow rise and fall of loudness over this many bars.',
+  SWELL_DEPTH: 'How far the swell dips below the notes\' own velocity.',
+  REST: 'Chance each bar that the track rests for 1-4 bars.',
+  SHUFFLE: 'Each note lands a little early or late, differently every time round.',
+  OFFGRID: 'Keep every note slightly off the grid, for a loose feel.',
+  CHAIN: 'Play the slots 1 to N in turn, one after another.',
+  CHAIN_BARS: 'Bars each chained slot plays for.',
+  MORPH: '0 jumps to the next slot. Above 0, steps change towards it a few at a time.',
+  GEN: 'The generator ROLL uses to write this track\'s patterns.',
+  P0: 'A setting of the generator.', P1: 'A setting of the generator.', P2: 'A setting of the generator.', P3: 'A setting of the generator.',
+  BASE: 'The lowest note the generator writes.',
+  SPAN: 'How many octaves above the lowest note it may use.',
+  BUSY: 'How busy the drum kit is: 50 is the style\'s own, less is sparser, more is busier.',
+  ELANE: 'The drum lane EUCLID HITS sets.',
+  EHITS: 'Spread this many hits evenly over the lane (a Euclidean rhythm). 0 uses the kit\'s own pattern.',
+  EROT: 'Turn the Euclidean rhythm by this many steps.',
+  XFORM: 'A change to apply to the whole track with APPLY (reverse, invert, transpose, shift, thin, fill ...).',
+  XAMT: 'How much the transform does.',
+  EVERY: 'Change the pattern a little every this many bars, while it plays.',
+  AMOUNT: 'Chance that each step changes when it evolves.',
+  EVO0: 'Evolution may move notes up or down the scale.', EVO1: 'Evolution may add or remove steps.', EVO2: 'Evolution may change velocities.',
+  EVO3: 'Evolution may turn the pattern round by a step.', EVO4: 'Evolution may roll a fresh pattern from the generator now and then.',
+  EVO5: 'Evolution may change steps\' chances.', EVO6: 'Evolution may nudge steps\' timing.', EVO7: 'Evolution may add or take away ratchets and conditions.',
+  MINHITS: 'Evolution keeps at least this many steps on.', MAXHITS: 'Evolution keeps at most this many steps on (0 = any).',
+  PULL: 'Chance each bar that a changed step goes back to the ANCHOR pattern.',
+  ON: 'Whether the selected step plays.', NOTE: 'The step\'s note (60 = C4; Ableton calls it C3).', VEL: 'How hard the note plays (1-127).',
+  GATE: 'How long the note sounds, as a share of the step.', HOLD: 'Tie the note over this many more steps.',
+  NUDGE: 'Play the step a little early (-) or late (+).', PROB: 'Chance the step plays each time round.',
+  LOCK: 'Rolls and evolution leave a locked step alone.', SCHORD: 'A chord built on this step\'s note (the track turns POLY).',
+  RATCHET: 'Repeat the note this many times inside its step.', COND: 'Which passes the step plays on (1:2 = every other time round, FIRST, PRE ...).',
+  DLANE: 'The drum lane edited below.', DVEL: 'Velocity of the hit on this step (0 = no hit).', DPROB: 'Chance the hit plays.',
+  DRAT: 'Repeat the hit inside its step.', DCOND: 'Which passes the hit plays on.',
+};
+const BUTTON_HELP = {
+  'SNAP NOTES INTO KEY': 'Move every note into the current scale now.',
+  'REALIGN NOW': 'Every track back to its step 1 now.',
+  'ROLL NEW PATTERN': 'A new pattern from the generator (key R). UNDO takes it back.',
+  'APPLY': 'Apply the transform to the track.',
+  'SET ANCHOR': 'Remember this pattern: evolution is pulled back towards it (PULL TO ANCHOR).',
+  'CLEAR': 'Forget the anchor.',
+  'NEW PATTERN': 'Make another pattern for this INSTRUMENT and STYLE.',
+};
+
+function reroll() { core.x.gv_reapply_role(core.x.gv_sel_track()); }
+
+// ---------------------------------------------------------------- piano roll
+const ROLL_ROWS = 25;   // two octaves and one note
+let rollTop = 72, rollTrack = -1;
+const rollKeys = [], rollCells = [];
+const BLACK = [1, 3, 6, 8, 10];
+
+function buildRoll() {
+  const g = $('rollgrid');
+  for (let r = 0; r < ROLL_ROWS; r++) {
+    const row = document.createElement('div');
+    row.className = 'prow';
+    const key = document.createElement('div');
+    key.className = 'pkey';
+    key.dataset.help = 'A note. Click it to hear it.';
+    key.addEventListener('click', () => {
+      const t = core.x.gv_sel_track();
+      core.x.gv_audition_note(t, rollTop - r);
+      clock.flush(performance.now());
+    });
+    row.appendChild(key);
+    rollKeys.push(key);
+    const cells = [];
+    for (let i = 0; i < STEPS; i++) {
+      const c = document.createElement('div');
+      c.className = 'pc';
+      c.addEventListener('click', (e) => {
+        const t = core.x.gv_sel_track();
+        if (i >= core.x.gv_len(t)) return;
+        if (e.shiftKey) { core.x.gv_select(t, i, core.x.gv_sel_lane()); return; }
+        edit(() => core.x.gv_roll_click(t, i, rollTop - r));
+      });
+      c.addEventListener('contextmenu', (e) => { e.preventDefault(); const t = core.x.gv_sel_track(); core.x.gv_select(t, i, core.x.gv_sel_lane()); });
+      row.appendChild(c);
+      cells.push(c);
+    }
+    rollCells.push(cells);
+    row.dataset.help = 'Piano roll. Click a square to put the step on that note (click it again to switch it off). On a POLY track clicks add and remove chord notes. Shift-click selects the step. Dim rows are outside the scale.';
+    g.appendChild(row);
+  }
+  $('rollup').onclick = () => { rollTop = Math.min(127, rollTop + 12); };
+  $('rolldown').onclick = () => { rollTop = Math.max(ROLL_ROWS - 1, rollTop - 12); };
+  $('rollfit').onclick = () => fitRoll(core.x.gv_sel_track());
+}
+
+// Put the track's notes (or its generator's range) in the middle of the roll.
+function fitRoll(t) {
+  const x = core.x;
+  let lo = 999, hi = -1;
+  for (let i = 0; i < x.gv_len(t); i++) if (x.gv_step_on(t, i)) { const n = x.gv_step_note(t, i); lo = Math.min(lo, n); hi = Math.max(hi, n + 7); }
+  if (hi < 0) { lo = x.gv_base(t); hi = lo + 12 * x.gv_span(t); }
+  rollTop = Math.max(ROLL_ROWS - 1, Math.min(127, Math.round((lo + hi) / 2) + 12));
+}
+
+function drawRoll() {
+  const x = core.x, t = x.gv_sel_track(), show = x.gv_type(t) === 0;
+  $('roll').hidden = !show;
+  if (!show) return;
+  if (t !== rollTrack) { rollTrack = t; fitRoll(t); }
+  setTxt($('rolltitle'), `PIANO ROLL T${t + 1} (CH${x.gv_channel(t) + 1}, ${x.gv_poly(t) ? 'POLY: CLICKS ADD CHORD NOTES' : 'MONO'})`);
+  const len = x.gv_len(t), ph = x.gv_playhead(t), ss = x.gv_sel_step();
+  const holdLeft = new Array(ROLL_ROWS).fill(0);
+  for (let r = 0; r < ROLL_ROWS; r++) {
+    const note = rollTop - r, pc = ((note % 12) + 12) % 12, oos = !x.gv_in_scale(note);
+    setCls(rollKeys[r], 'pkey' + (BLACK.includes(pc) ? ' black' : '') + (oos ? ' oos' : '') + (pc === 0 ? ' c' : ''));
+    setTxt(rollKeys[r], `${core.noteName(note)}  ${note}`);
+  }
+  for (let i = 0; i < STEPS; i++) {
+    const on = i < len && x.gv_step_on(t, i), main = on ? x.gv_step_note(t, i) : -1, hold = on ? x.gv_step_hold(t, i) : 0;
+    for (let r = 0; r < ROLL_ROWS; r++) {
+      const note = rollTop - r;
+      let cls = 'pc' + (i % 4 === 0 ? ' beat' : '');
+      if (i >= len) cls += ' out';
+      else {
+        const has = on ? x.gv_roll_has(t, i, note) : 0;
+        if (has === 2) { cls += ' on'; holdLeft[r] = hold; }
+        else if (has === 1) { cls += ' chord'; holdLeft[r] = hold; }
+        else if (holdLeft[r] > 0 && !on) { cls += ' held'; holdLeft[r]--; }
+        else { if (holdLeft[r] > 0) holdLeft[r] = 0; if (!x.gv_in_scale(note)) cls += ' oos'; }
+        if (i === ph) cls += ' ph';
+        if (i === ss) cls += ' sel';
+      }
+      setCls(rollCells[r][i], cls);
+    }
+  }
+}
+
+// ---------------------------------------------------------------- info box
+const INFO_DEFAULT = 'Hover over anything to see what it does here.';
+function wireInfo() {
+  const box = $('info');
+  box.textContent = INFO_DEFAULT;
+  document.addEventListener('mouseover', (e) => {
+    const el = e.target.closest('[data-help]');
+    const text = el ? el.dataset.help : INFO_DEFAULT;
+    if (box.dataset.cur === text) return;
+    box.dataset.cur = text;
+    const name = el && el.dataset.helpName;
+    box.innerHTML = '';
+    if (name) { const b = document.createElement('b'); b.textContent = name; box.appendChild(b); }
+    box.appendChild(document.createTextNode(text));
+  });
+}
+
 // ---------------------------------------------------------------- settings
 // Five cards under the grid. Each setting is a fader with a number box, a
 // menu, or a tick box, made from what the core says about it (kind, range,
@@ -252,7 +426,7 @@ function drawGrid() {
 const CARDS = [
   { title: 'SONG', items: ['BPM', 'SWING', 'SCALE', 'ROOT', 'KEYMODE', ['SNAP NOTES INTO KEY', () => core.x.gv_snap_now()],
     'HARM', 'HARM_BARS', 'REALIGN', ['REALIGN NOW', () => core.x.gv_realign_now()]] },
-  { title: 'TRACK', track: true, items: ['TYPE', 'CHANNEL', 'LENGTH', 'RATE', 'VOICES', 'FOLLOW', 'CHORD', 'SWELL', 'SWELL_DEPTH', 'REST',
+  { title: 'TRACK', track: true, items: ['ROLE', 'RSTYLE', ['NEW PATTERN', reroll], 'TYPE', 'CHANNEL', 'LENGTH', 'RATE', 'VOICES', 'FOLLOW', 'CHORD', 'SWELL', 'SWELL_DEPTH', 'REST',
     'SHUFFLE', 'OFFGRID', '-PATTERN SLOTS', 'SLOTS', 'CHAIN', 'CHAIN_BARS', 'MORPH'] },
   { title: 'GENERATE', track: true, items: ['GEN', 'P0', 'P1', 'P2', 'P3', 'BASE', 'SPAN', 'BUSY', 'ELANE', 'EHITS', 'EROT',
     ['ROLL NEW PATTERN', () => core.x.gv_roll(core.x.gv_sel_track())],
@@ -269,6 +443,8 @@ function makeControl(id) {
   const p = core.param(id);
   const el = document.createElement('div');
   const c = { id, el, kind: p.kind, sig: '' };
+  const name = Object.keys(P).find((k) => P[k] === id);
+  el.dataset.help = HELP[name] || p.label;
   if (p.kind === KIND.TOGGLE) {
     el.className = 'ctl tog';
     el.innerHTML = '<input type="checkbox"><label class="lab"></label>';
@@ -311,6 +487,7 @@ function buildInspector() {
         const b = document.createElement('button');
         b.className = 'go';
         b.textContent = it[0];
+        b.dataset.help = BUTTON_HELP[it[0]] || it[0];
         b.onclick = () => edit(it[1]);
         btns.appendChild(b);
         continue;
@@ -331,7 +508,7 @@ function buildSlots() {
   for (let k = 0; k < 8; k++) {
     const s = document.createElement('div');
     s.className = 'slot';
-    s.innerHTML = `<div class="nm"></div><button title="Load this slot into the track">LOAD</button><button title="Save the track's pattern here">SAVE</button>`;
+    s.innerHTML = `<div class="nm"></div><button data-help="Load this slot's pattern into the track (UNDO takes it back).">LOAD</button><button data-help="Save the track's pattern into this slot. A slot in use needs a second click.">SAVE</button>`;
     s.children[1].onclick = () => edit(() => core.x.gv_slot_load(k));
     s.children[2].onclick = () => {
       if (core.x.gv_slot_used(k) && !confirmTwice('slot' + k, `SLOT ${k + 1} IS IN USE: CLICK SAVE AGAIN TO REPLACE IT`)) return;
@@ -355,6 +532,7 @@ function drawInspector() {
     c.el.hidden = !p.shown;
     if (!p.shown) continue;
     setTxt(c.labEl, p.label);
+    if (c.el.dataset.helpName !== p.label) c.el.dataset.helpName = p.label;
     const locked = c.id === P.BPM && clock.mode === 'ableton';
     if (c.kind === KIND.TOGGLE) {
       c.box.checked = !!p.value;
@@ -394,7 +572,6 @@ function drawHeader(now) {
   setTxt(p, playing ? '■ STOP' : '▶ PLAY');
   p.classList.toggle('on', playing);
   p.disabled = clock.mode === 'ableton';
-  p.title = clock.mode === 'ableton' ? 'Ableton is the clock: press Play in Ableton' : 'Space';
   setTxt($('pos'), playing ? `BAR ${core.bar()}` : 'STOPPED');
   const bpm = clock.mode === 'ableton' && clock.extBpm ? clock.extBpm.toFixed(1) : String(core.bpm());
   setTxt($('tempo'), bpm + ' BPM');
@@ -502,6 +679,8 @@ async function main() {
   clock.applySync();
   buildGrid();
   buildInspector();
+  buildRoll();
+  wireInfo();
   wire();
   await startMidi();
   if (!localStorage.getItem('genvolve.seenHelp')) { $('help').hidden = false; localStorage.setItem('genvolve.seenHelp', '1'); }
@@ -515,6 +694,7 @@ async function main() {
     const now = performance.now();
     drawHeader(now);
     drawGrid();
+    drawRoll();
     drawInspector();
     if (core.playing()) dirty = true;   // evolve changes the pattern while it plays
     requestAnimationFrame(frame);

@@ -186,5 +186,43 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(eh === 5, `euclid lane with 5 hits (${eh})`);
 }
 
+// instrument + style per track, FUNK, piano roll clicks
+{
+  const core = await loadCore(wasm);
+  const styles = core.styles();
+  ok(styles.includes('FUNK'), 'FUNK style exists');
+  const x = core.x;
+  x.gv_select(1, 0, 0);
+  core.set(P.ROLE, 2);                       // BASS
+  core.set(P.RSTYLE, styles.indexOf('FUNK'));
+  ok(x.gv_role(1) === 2 && styles[x.gv_role_style(1)] === 'FUNK', 'T2 is BASS / FUNK');
+  ok(x.gv_type(1) === 0 && core.trackName(1) === 'EUCLID', `funk bass uses EUCLID (${core.trackName(1)})`);
+  let hi = 0;
+  for (let i = 0; i < x.gv_len(1); i++) if (x.gv_step_on(1, i)) hi = Math.max(hi, x.gv_step_note(1, i));
+  ok(hi > 0 && hi < 60, `bass notes stay low (${hi})`);
+  x.gv_select(2, 0, 0);
+  core.set(P.ROLE, 1);                       // DRUMS
+  core.set(P.RSTYLE, styles.indexOf('TECHNO'));
+  ok(x.gv_type(2) === 1, 'DRUMS makes a drum track');
+  const text = core.save();
+  ok(/^wr 1 2 /m.test(text) && /^wr 2 1 /m.test(text), 'roles saved as wr lines');
+  const c2 = await loadCore(wasm);
+  ok(c2.load(text) && c2.x.gv_role(1) === 2 && styles[c2.x.gv_role_style(1)] === 'FUNK', 'roles load back');
+  ok(c2.x.gv_param_count() === PARAMS.length, 'param count matches');
+  // piano roll
+  x.gv_select(1, 0, 0);
+  core.set(P.ROLE, 0);
+  let free = -1;
+  for (let i = 0; i < x.gv_len(1); i++) if (!x.gv_step_on(1, i)) { free = i; break; }
+  let n = 48; while (!x.gv_in_scale(n)) n++;
+  x.gv_roll_click(1, free, n);
+  ok(x.gv_step_on(1, free) && x.gv_step_note(1, free) === n && x.gv_roll_has(1, free, n) === 2, 'roll click puts a note on');
+  x.gv_roll_click(1, free, n);
+  ok(!x.gv_step_on(1, free), 'second click switches it off');
+  const before = core.save();
+  x.gv_reapply_role(1);
+  ok(core.save() !== before, 'NEW PATTERN on AS MADE rolls a new pattern');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

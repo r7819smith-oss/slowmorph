@@ -86,3 +86,24 @@ h2 .trk { color: var(--cur); }
 .help i { color: var(--on2); font-style: normal; }
 @media (max-width: 1400px) { .inspector { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 900px) { .inspector { grid-template-columns: 1fr 1fr; } }
+
+.info { position: fixed; left: 0; right: 0; bottom: 0; min-height: 30px; padding: 6px 14px; background: #0b0c12; border-top: 1px solid var(--line); color: var(--text); font-size: 12px; z-index: 8; }
+.info b { color: var(--on2); font-weight: 600; margin-right: 8px; }
+body { padding-bottom: 46px; }
+.rollbtns { float: right; display: inline-flex; gap: 4px; }
+.rollbtns button { padding: 0 6px; font-size: 10px; line-height: 16px; }
+.prow { display: grid; grid-template-columns: 230px repeat(32, minmax(18px, 1fr)); gap: 1px; }
+.pkey { font-size: 10px; color: var(--dim); padding: 0 6px; display: flex; align-items: center; background: #15161f; border-radius: 2px; height: 15px; cursor: pointer; }
+.pkey.black { background: #0f1017; }
+.pkey.oos { opacity: .4; }
+.pkey.c { color: var(--text); }
+.pc { height: 15px; background: #1b1d28; border-radius: 2px; cursor: pointer; }
+.pc.beat { background: #212433; }
+.pc.oos { background: #16171f; }
+.pc.out { background: #111218; cursor: default; }
+.pc.on { background: var(--on); }
+.pc.chord { background: #c8862e; }
+.pc.held { background: #6b4b1e; }
+.pc.ph { box-shadow: inset 0 0 0 1px var(--play); }
+.pc.sel:not(.on):not(.chord) { background: #1d3340; }
+.build { color: var(--dim); font-size: 11px; margin-right: 4px; }

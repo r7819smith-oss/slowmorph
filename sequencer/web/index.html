@@ -9,39 +9,45 @@
 <body>
 <header>
   <div class="logo">GENVOLVE <small>BROWSER</small></div>
-  <button id="play" title="Space">&#9654; PLAY</button>
-  <span id="pos" class="pill">STOPPED</span>
+  <span id="build" class="build" data-help="Which version of the page this is: when it was built (London time) and its commit. If it looks old, reload with Cmd+Shift+R.">BUILD __BUILD__</span>
+  <button id="play" data-help="Play and stop (Space). Only with Genvolve as the clock: with Ableton as the clock press Play in Ableton.">&#9654; PLAY</button>
+  <span id="pos" data-help="The bar playing now." class="pill">STOPPED</span>
   <label>CLOCK
-    <select id="clockmode">
+    <select id="clockmode" data-help="Who sets the tempo. ABLETON IS THE CLOCK: Genvolve follows Ableton's tempo, Play, Stop and song position. GENVOLVE IS THE CLOCK: Genvolve plays at its own tempo.">
       <option value="ableton">ABLETON IS THE CLOCK</option>
       <option value="internal">GENVOLVE IS THE CLOCK</option>
     </select>
   </label>
-  <span id="tempo" class="pill">120 BPM</span>
-  <label id="sendclockwrap"><input type="checkbox" id="sendclock"> SEND CLOCK</label>
+  <span id="tempo" data-help="The tempo. With Ableton as the clock it is read from Ableton's MIDI clock." class="pill">120 BPM</span>
+  <label id="sendclockwrap" data-help="With Genvolve as the clock: also send MIDI clock and Start/Stop, so Ableton (set to EXT) can follow."><input type="checkbox" id="sendclock"> SEND CLOCK</label>
   <span id="clockstatus" class="status"></span>
 </header>
 <nav>
-  <label>MIDI OUT <select id="out"></select></label>
-  <label id="inwrap">CLOCK IN <select id="in"></select></label>
-  <label>STYLE <select id="style"></select></label>
-  <label title="The MIDI note each drum lane sends">DRUM MAP <select id="drummap"></select></label>
-  <button id="newstyle" title="Replaces T1-T4 (and T5-T8 if they are in use)">NEW FROM STYLE</button>
+  <label>MIDI OUT <select id="out" data-help="Where the notes go. Choose IAC Driver Bus 1 for Ableton. Tracks T1-T8 send on MIDI channels 1-8 (or the channel set on the TRACK card)."></select></label>
+  <label id="inwrap">CLOCK IN <select id="in" data-help="Where Ableton's clock comes in. Choose IAC Driver Bus 2 (Ableton: Out Bus 2, Sync on)."></select></label>
+  <label>STYLE <select id="style" data-help="The song's music style. NEW FROM STYLE then makes a whole new set of tracks in it, with its tempo and key."></select></label>
+  <label data-help="The MIDI note each drum lane sends">DRUM MAP <select id="drummap" data-help="The MIDI note each drum lane sends. GM matches an Ableton Drum Rack (kick 36 = C1)."></select></label>
+  <button id="newstyle" data-help="Make new patterns for T1-T4 (and T5-T8 if they are in use) in the STYLE chosen to the left, with its tempo and key. Click twice. UNDO brings the old ones back.">NEW FROM STYLE</button>
   <span class="sep"></span>
-  <button id="undo" title="Ctrl/Cmd+Z">UNDO</button>
-  <button id="redo" title="Ctrl/Cmd+Shift+Z">REDO</button>
+  <button id="undo" data-help="Undo the last pattern change (Cmd/Ctrl+Z). Up to 32 steps back.">UNDO</button>
+  <button id="redo" data-help="Redo what UNDO took back (Cmd/Ctrl+Shift+Z).">REDO</button>
   <span class="sep"></span>
-  <button id="openfile" title="Open a seq4h.pat, from the handheld too">OPEN FILE</button>
-  <button id="savefile" title="Save as a .pat file the handheld can open">SAVE FILE</button>
+  <button id="openfile" data-help="Open a seq4h.pat, from the handheld too">OPEN FILE</button>
+  <button id="savefile" data-help="Save as a .pat file the handheld can open">SAVE FILE</button>
   <input type="file" id="fileinput" accept=".pat,.txt,text/plain" hidden>
-  <button id="panic" title="Note off everywhere">PANIC</button>
-  <button id="helpbtn">SETUP + HELP</button>
+  <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
+  <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">SETUP + HELP</button>
 </nav>
 <div id="nomidi" class="banner" hidden></div>
 <div id="msg" class="msg"></div>
 
 <main>
   <section id="grid" class="grid"></section>
+  <section id="roll" class="drums" hidden>
+    <h2><span id="rolltitle">PIANO ROLL</span>
+      <span class="rollbtns"><button id="rollup" data-help="Show higher notes.">&#9650; HIGHER</button><button id="rolldown" data-help="Show lower notes.">&#9660; LOWER</button><button id="rollfit" data-help="Centre the roll on the track's notes.">FIT</button></span></h2>
+    <div id="rollgrid" class="grid"></div>
+  </section>
   <section id="drums" class="drums" hidden>
     <h2 id="drumstitle">DRUMS</h2>
     <div id="drumgrid" class="grid"></div>
@@ -71,6 +77,9 @@
   <h2>PLAYING IT</h2>
   <ul>
     <li><b>Grid:</b> click a step to switch it on or off. Shift-click (or right-click) just selects it, to edit it under STEP. Scroll the mouse wheel over a note to move it up or down (Shift: an octave). A drum track's row shows where any lane hits: select the track and its eight lanes open below.</li>
+    <li><b>Piano roll:</b> click a note track's name and its piano roll opens under the grid. Click a square to put that step on that note, click it again to switch it off. HIGHER / LOWER / FIT move the view; dim rows are outside the scale. On a POLY track clicks add and remove chord notes.</li>
+    <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Info box:</b> hover over anything and the box at the bottom of the page says what it does.</li>
     <li><b>Track buttons:</b> <b>M</b> mute, <b>S</b> solo, <b>L</b> lock (roll and evolve leave it alone), <b>&#10227;</b> roll a new pattern from its generator. Click the track name to select it.</li>
     <li><b>Settings</b> below the grid are for the whole song, the selected track (TRACK, GENERATE, EVOLVE) and the selected step. Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>
     <li><b>Keys:</b> Space play/stop (Genvolve clock), arrow keys move the selected step, Enter switches it, R rolls the track, 1-8 pick a track, Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z redo.</li>
@@ -78,6 +87,7 @@
   </ul>
 </section>
 
+<div id="info" class="info"></div>
 <script type="module" src="app.js"></script>
 </body>
 </html>

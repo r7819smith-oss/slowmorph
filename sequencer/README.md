@@ -288,7 +288,8 @@ floor, claps on 2 and 4, offbeat hats with ghosts; melodic: a plain backbeat
 with 8th hats; hip hop: boom bap, kick on the one and around the "and" of 2
 and 3, snare on 2 and 4; drum n bass: two-step, kick on 1 and the "and" of 3,
 snare on 2 and 4 with ghost snares; house: four on the floor, clap on 2 and
-4, open hat on every offbeat; trip hop: half-time, snare on 3, lazy kick),
+4, open hat on every offbeat; trip hop: half-time, snare on 3, lazy kick;
+funk: syncopated kick, snare on 2 and 4 with ghosts, 16th hats, cowbell),
 and **BUSY** (0-100%, 50 = as written) makes it sparser or busier.
 Evolution works per lane: RHYTHM moves a hit to a free step next to it,
 VELOCITY and PROB nudge hits, ROTATE turns a lane by a step, REGEN re-rolls,
@@ -337,7 +338,7 @@ you were on. Rows:
 
 - *Back to editing*
 - *Music style*: AMBIENT (default), TECHNO, MELODIC, BLANK, DRONE, HIP HOP,
-  DRUM N BASS, HOUSE or TRIP HOP. Changing it sets the T1-T4 rows below to
+  DRUM N BASS, HOUSE, TRIP HOP or FUNK. Changing it sets the T1-T4 rows below to
   that style, and the T5-T8 rows of tracks that already have notes (empty
   T5-T8 stay KEEP, so they are never filled by surprise).
 - *T1 ... T8*: what each track gets from *New from style* (T5-T8 can take any
@@ -345,7 +346,8 @@ you were on. Rows:
   a style's part (each style has four: AMBIENT LOW, ARP, MOTIF, HIGH; TECHNO
   KICK, HATS, BASS, STAB; MELODIC BASS, ARP, CALL, ANSWER; DRONE BASS, PAD,
   DRIFT, BELLS; HIP HOP BASS, KEYS, LEAD, DRUMS; DRUM N BASS SUB, PAD, STAB,
-  DRUMS; HOUSE BASS, CHORDS, LEAD, DRUMS; TRIP HOP BASS, PAD, BELLS, DRUMS),
+  DRUMS; HOUSE BASS, CHORDS, LEAD, DRUMS; TRIP HOP BASS, PAD, BELLS, DRUMS;
+  FUNK BASS, KEYS, LEAD, DRUMS),
   or BLANK (an empty MANUAL track). Left/right steps through the parts, hold
   Y + left/right jumps to the next style. A drum track shows "STYLE KIT": it
   gets that style's drum kit whatever the part. So you can have techno drums
@@ -386,7 +388,10 @@ you were on. Rows:
   two-step drums); HOUSE at 124 BPM in F dorian (an offbeat bass, syncopated
   seventh-chord stabs, a light arpeggio, four on the floor); TRIP HOP at 80
   BPM in D minor (a slow drifting bass, a dark swelling seventh pad, sparse
-  bells that rest, half-time drums).
+  bells that rest, half-time drums); FUNK at 104 BPM in E dorian with a
+  little swing (a syncopated root-and-fifth bass off the one, short
+  seventh-chord stabs on the progression, a short motif lead that rests,
+  drums with ghost snares, 16th hats and a cowbell).
 - *Pattern save*: A opens the **Pattern save page** (below), the 8 stored
   patterns of the current track (called SLOTS before).
 - *Song save*: A opens the **Song save page** (below), 8 saved whole
@@ -677,7 +682,12 @@ The same sequencer runs in Chrome or Edge and plays into Ableton (or any
 app) through the Mac's IAC Driver: <https://r7819smith-oss.github.io/slowmorph/genvolve/>.
 Ableton is the clock by default (Genvolve follows its tempo, Start, Stop and
 song position); Genvolve can be the clock instead. It is controlled with
-the mouse and keyboard: menus, number boxes and faders. Setup steps are on
+the mouse and keyboard: menus, number boxes and faders. Select a track to
+open its piano roll (note tracks) or its eight drum lanes (drum tracks).
+Each track can be given an INSTRUMENT (DRUMS, BASS, PADS, SYNTH, LEAD) and
+its own STYLE on the TRACK card, e.g. BASS in FUNK under PADS in AMBIENT:
+the pair picks the generator, range, note lengths and evolution. Hovering
+over anything explains it in the box at the bottom. Setup steps are on
 the page (SETUP + HELP) and in [NOTES.md](NOTES.md). Build it yourself with
 `sh web/build.sh` (needs clang and wasi-libc) and serve `web/dist/`.
 

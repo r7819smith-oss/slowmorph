@@ -177,7 +177,7 @@ void seq_audition(Seq *s, int ch, int note, int vel) {
 typedef struct { uint8_t k; int8_t first; uint8_t vlo, vhi, plo, phi, ghost; uint16_t pat[3]; } LanePart;
 
 #define S(n) (1u << (n))
-enum { KIT_AMBIENT, KIT_TECHNO, KIT_MELODIC, KIT_HIPHOP, KIT_DNB, KIT_HOUSE, KIT_TRIPHOP, KIT_COUNT };
+enum { KIT_AMBIENT, KIT_TECHNO, KIT_MELODIC, KIT_HIPHOP, KIT_DNB, KIT_HOUSE, KIT_TRIPHOP, KIT_FUNK, KIT_COUNT };
 /* Lanes: KICK, SNARE, HAT CL, HAT OP, CLAP, RIM, TOM, BELL. */
 static const LanePart KIT[KIT_COUNT][SEQ_LANES] = {
     /* Ambient (also DRONE and BLANK): very sparse and soft, nearly all left to
@@ -263,6 +263,19 @@ static const LanePart KIT[KIT_COUNT][SEQ_LANES] = {
         {0, 0, 0, 0, 0, 0, 0, {0}},
         {0, 0, 40, 55, 10, 15, 0, {S(13)}},
     },
+    /* Funk: a syncopated kick, snare on 2 and 4 with ghost notes around it,
+     * 16th closed hats, an open hat on the "and" of 4, a rim now and then and
+     * a cowbell on the bell lane. */
+    [KIT_FUNK] = {
+        {0, 0, 100, 120, 100, 100, 0, {S(0) | S(3) | S(10), S(0) | S(6) | S(10) | S(11), S(0) | S(7) | S(10)}},
+        {0, 0, 100, 115, 100, 100, 3, {S(4) | S(12)}},
+        {0, 0, 45, 80, 85, 100, 0, {0xFFFF}},
+        {0, 0, 60, 75, 50, 70, 0, {S(14), S(6) | S(14)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 40, 55, 30, 50, 0, {S(7), S(15)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 50, 60, 10, 25, 0, {S(10)}},
+    },
 };
 #undef S
 
@@ -274,6 +287,7 @@ static int kit_for(int style) {
     case STYLE_DNB: return KIT_DNB;
     case STYLE_HOUSE: return KIT_HOUSE;
     case STYLE_TRIPHOP: return KIT_TRIPHOP;
+    case STYLE_FUNK: return KIT_FUNK;
     default: return KIT_AMBIENT;   /* AMBIENT, DRONE, BLANK */
     }
 }
