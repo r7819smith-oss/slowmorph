@@ -2310,6 +2310,23 @@ U.dest pick which LFO / destination the card shows), meters
 Ableton's MIDI Map mode. CCs go out on the destination's channel(s) with the
 notes. MIDI export does not include them yet.
 
+W21. LIVE and ARRANGE (PR 59): NEW FROM STYLE, LIVE tab, STORE scene 1.
+    Roll a few tracks, STORE scene 2. Play with Ableton as the clock, click
+    SCENE 1 and SCENE 2: each comes in on the next bar line (SWITCH EVERY 1
+    BAR), the button blinks while it waits. Drag T1's DENSITY left and right,
+    hold FILL on the drum track. ARRANGE tab: + ADD SECTION twice (scene 1 for
+    4 bars, scene 2 for 4 bars with FILL: DRUMS), ARRANGE ON, AT THE END
+    STOP. Arm Ableton's arrangement record and press Play there: 8 bars,
+    scene 1 then scene 2, a drum fill in bar 8, then Genvolve stops.
+
+LIVE / ARRANGE (PR 59): the handheld's live.c (scenes = slot k of every
+track, queued to a switch bar; DENSITY; FILL; Arrange sections) was already
+in the core. The browser shows it in tabs over the piano roll (NOTES, LIVE,
+ARRANGE; keys N, L, A; prefs.view) through gv_density / gv_fill /
+gv_scene_* / gv_switch_in / gv_quant and gv_arr_*. Count-in, click, SONG
+LENGTH and the start mark are not in the browser (Ableton does those);
+song files and their queueing are not either.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

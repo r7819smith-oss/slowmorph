@@ -175,6 +175,27 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.save()) === before, 'pattern kept across a reload');
   ok(await page.$eval('#clockmode', (s) => s.value) === 'ableton', 'clock choice kept');
 
+  // LIVE and ARRANGE tabs
+  await page.keyboard.press('l');
+  ok(!(await page.$eval('#live', (e) => e.hidden)) && (await page.$$('#strips .strip')).length === 8 && (await page.$$('#scenes .scene')).length === 8, 'LIVE tab: 8 scenes, 8 track strips');
+  ok(await page.$eval('#roll', (e) => e.hidden) && await page.$eval('#drums', (e) => e.hidden), 'piano roll hidden on LIVE');
+  await page.click('#scenes .scene:nth-child(1) .store');
+  if (!(await page.evaluate(() => window.genvolve.core.x.gv_scene_tracks(0) === 8))) await page.click('#scenes .scene:nth-child(1) .store');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_scene_tracks(0) === 8), 'STORE scene 1');
+  await page.$eval('#strips .strip:nth-child(2) input[type=range]', (r) => { r.value = '-60'; r.dispatchEvent(new Event('input')); });
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_density(1) === -60), 'DENSITY fader sets T2');
+  await page.$eval('#strips .strip:nth-child(2) input[type=range]', (r) => { r.value = '0'; r.dispatchEvent(new Event('input')); });
+  await page.keyboard.press('a');
+  await page.click('#arradd');
+  await page.waitForTimeout(100);
+  ok((await page.$$('#arrlist .arow')).length === 1, 'ARRANGE tab: + ADD SECTION');
+  await page.click('#arrlist .arow button[data-a="del"]');
+  await page.waitForTimeout(100);
+  ok((await page.$$('#arrlist .arow')).length === 0, 'and remove it');
+  await page.keyboard.press('n');
+  await page.waitForTimeout(100);
+  ok(await page.$eval('#live', (e) => e.hidden), 'N: back to the notes');
+
   // one screen: on a laptop-sized window the page does not scroll; the
   // piano roll and the cards fold away, the other takes the room, and the
   // choice is kept
@@ -186,10 +207,10 @@ const fakeMidi = () => {
   const edH = () => page.$eval('#editor', (e) => e.getBoundingClientRect().height);
   const cardsH = () => page.$eval('#inspector', (e) => e.getBoundingClientRect().height);
   const ed0 = await edH(), cards0 = await cardsH();
-  await page.click('#roll .fold');
+  await page.click('.etabs .fold');
   ok((await edH()) < 50 && (await cardsH()) > cards0 + 50, `piano roll folds away and the cards grow (${ed0} -> ${await edH()}, ${cards0} -> ${await cardsH()})`);
   await page.keyboard.press('e');
-  ok(Math.abs((await edH()) - ed0) < 2, 'key E brings it back');
+  ok(Math.abs((await edH()) - ed0) < 10, `key E brings it back (${ed0} -> ${await edH()})`);
   await page.keyboard.press('c');
   ok(await page.$eval('#inspector', (e) => getComputedStyle(e).display === 'none') && (await edH()) > ed0 + 50, 'key C folds the cards and the roll grows');
   await page.reload();

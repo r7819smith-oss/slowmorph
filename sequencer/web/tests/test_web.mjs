@@ -169,6 +169,51 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(core.x.gv_mod_send_once() >= 1, 'SEND ONCE sends for MIDI Map');
 }
 
+// 3e. LIVE: scenes switch at the bar line, DENSITY thins; ARRANGE plays sections
+{
+  const { core, clock, sent } = await fresh();
+  const x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  for (let i = 0; i < 16; i++) x.gv_toggle(0, i);           // scene 1: T1 every 16th
+  x.gv_scene_store(0);
+  for (let i = 0; i < 16; i += 2) x.gv_toggle(0, i);        // scene 2: T1 off-beat 16ths
+  x.gv_scene_store(1);
+  ok(x.gv_scene_tracks(0) === TRACKS && x.gv_scene_now() === 1, 'STORE: slot k of every track');
+  ok(x.gv_scene_queue(0) === 0 && x.gv_step_on(0, 0) === 1, 'stopped: a scene comes in at once');
+  clock.setMode('internal');
+  core.setBpm(120);
+  let now = 0;
+  clock.togglePlay(now);
+  for (; now < 500; now += 5) clock.pump(now);                // into bar 1
+  ok(x.gv_scene_queue(1) === 1 && x.gv_scene_queued() === 1, 'playing: scene 2 queued');
+  ok(x.gv_switch_in() > 0, 'switch countdown shown');
+  for (; now < 2100; now += 5) clock.pump(now);               // past bar 2's line
+  ok(x.gv_scene_now() === 1 && x.gv_scene_queued() === -1 && x.gv_step_on(0, 0) === 0, 'scene 2 came in at the bar line');
+  // DENSITY -100 thins T1 out
+  const count = (ms) => { sent.length = 0; const end = now + ms; for (; now < end; now += 5) clock.pump(now); return noteOns(sent).filter((e) => (e.m[0] & 15) === x.gv_channel(0)).length; };
+  const full = count(2000);
+  x.gv_set_density(0, -100);
+  ok(x.gv_density(0) === -100, 'DENSITY set');
+  const thin = count(2000);
+  ok(thin < full, `DENSITY -100 plays fewer notes (${full} -> ${thin})`);
+  x.gv_set_density(0, 0);
+  clock.togglePlay(now);
+  // ARRANGE: scene 1 for 1 bar, scene 2 for 2 bars, then stop
+  x.gv_arr_insert(0); x.gv_arr_set(0, 0, 0); x.gv_arr_set(0, 1, 1);
+  x.gv_arr_insert(1); x.gv_arr_set(1, 0, 1); x.gv_arr_set(1, 1, 2);
+  x.gv_arr_set_on(1); x.gv_arr_set_end(1);
+  ok(x.gv_arr_n() === 2 && x.gv_arr_total() === 3, 'two sections, 3 bars');
+  clock.togglePlay(now);
+  for (let k = 0; k < 20; k++) clock.pump(now += 5);
+  ok(Math.floor(x.gv_arr_where() / 1000) === 0 && x.gv_scene_now() === 0, 'Start plays section 1 (scene 1)');
+  for (let end = now + 2200; now < end; now += 5) clock.pump(now);
+  ok(Math.floor(x.gv_arr_where() / 1000) === 1 && x.gv_scene_now() === 1, 'then section 2 (scene 2)');
+  for (let end = now + 4500; now < end; now += 5) clock.pump(now);
+  ok(!core.playing(), 'STOP at the end of the arrangement');
+  ok(/^ar 1 1 2/m.test(core.save()), 'arrangement saved (ar line)');
+}
+
 // 4. Song Position Pointer + Continue
 {
   const { core, clock } = await fresh();

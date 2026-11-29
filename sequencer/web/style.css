@@ -170,3 +170,39 @@ body { padding-bottom: 46px; }
 .mdests { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
 .mdests.off { opacity: .4; }
 .mnone { color: var(--dim); font-size: 10px; }
+
+/* tabs over the piano roll: NOTES / LIVE / ARRANGE */
+.etabs { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 2px 0; }
+.etabs [data-view] { padding: 1px 10px; font-size: 11px; letter-spacing: 1px; }
+.etabs [data-view].on { color: var(--cur); border-color: var(--cur); }
+.etabinfo { color: var(--dim); font-size: 11px; margin-left: 8px; }
+.folded-editor #live, .folded-editor #arrange, .folded-editor #roll, .folded-editor #drums { display: none !important; }
+.scenes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 6px 0; }
+.scene { border: 1px solid var(--line); border-radius: 5px; padding: 4px; text-align: center; font-size: 10px; color: var(--dim); }
+.scene .play { width: 100%; font-size: 11px; }
+.scene .store { font-size: 9px; padding: 0 6px; margin-top: 2px; }
+.scene.used .play { border-color: #6b4b1e; color: var(--on2); }
+.scene.cur .play { background: #1f3a24; border-color: var(--play); color: var(--play); }
+.scene.queued .play { animation: blink .5s steps(2) infinite; border-color: var(--solo); color: var(--solo); }
+@keyframes blink { 50% { opacity: .35; } }
+.lvbar { margin: 4px 0; color: var(--dim); font-size: 12px; }
+.lvstate { color: var(--solo); }
+.strips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 18px; }
+.strip { display: grid; grid-template-columns: 1fr auto auto 260px auto; gap: 6px; align-items: center; font-size: 12px; }
+.strip.quiet .sname { opacity: .45; }
+.strip .sname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.strip button { padding: 0 7px; font-size: 11px; line-height: 18px; }
+.strip button.m.on { background: var(--mute); color: #000; }
+.strip button.s.on { background: var(--solo); color: #000; }
+.strip .fill { touch-action: none; }
+.strip .fill.on { background: var(--on); color: #000; }
+.dens { display: grid; grid-template-columns: auto 1fr auto 34px; gap: 4px; font-size: 9px; }
+.dens input { width: 100%; accent-color: var(--on); }
+.dens em { font-style: normal; color: var(--on2); text-align: right; font-size: 11px; }
+.arrlist { display: grid; gap: 3px; margin-top: 4px; }
+.arow { display: grid; grid-template-columns: 22px 150px 110px 120px auto auto 1fr; gap: 6px; align-items: center; font-size: 12px; }
+.arow.cur .anum { color: var(--play); font-weight: 700; }
+.arow input { width: 48px; background: #0b0c12; border: 1px solid var(--line); border-radius: 4px; color: var(--on2); text-align: right; }
+.arow button { padding: 0 7px; }
+.abar { display: block; height: 6px; background: #0b0c12; border-radius: 3px; overflow: hidden; }
+.abar b { display: block; height: 100%; background: var(--play); }
