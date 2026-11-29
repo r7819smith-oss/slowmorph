@@ -238,7 +238,9 @@ async function startMidi() {
   if (!navigator.requestMIDIAccess) {
     const b = $('nomidi');
     b.hidden = false;
-    b.textContent = 'This browser has no Web MIDI, so nothing can reach Ableton. Open this page in Chrome or Edge (Safari and Firefox on the Mac do not have it).';
+    b.textContent = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
+      ? 'Safari on an iPad or iPhone has no Web MIDI, so nothing can reach your synths. Open this page in Bluefy (a free Web MIDI browser from the App Store) instead.'
+      : 'This browser has no Web MIDI, so nothing can reach Ableton. Open this page in Chrome or Edge (Safari and Firefox on the Mac do not have it; on Android use Chrome).';
     return;
   }
   try {
@@ -971,7 +973,8 @@ function drawLane() {
 }
 
 // ---------------------------------------------------------------- info box
-const INFO_DEFAULT = 'Hover over anything to see what it does here.';
+const TOUCH = matchMedia('(pointer: coarse)').matches;
+const INFO_DEFAULT = TOUCH ? 'Tap anything to see what it does here.' : 'Hover over anything to see what it does here.';
 function wireInfo() {
   const box = $('info');
   box.textContent = INFO_DEFAULT;
