@@ -561,6 +561,15 @@ function buildLive() {
     say(n ? `${n} TRACK${n > 1 ? 'S' : ''} GLIDE TO SCENE ${k + 1} OVER ${bars} BARS${core.playing() ? '' : ' (FROM PLAY)'}` : 'NOTHING TO MORPH (LOCKED, OR NOT IN THE SCENE)');
     dirty = true;
   };
+  for (let t = 0; t < TRACKS; t++) { $('crdst').add(new Option(`T${t + 1}`, String(t))); $('crsrc').add(new Option(`T${t + 1}`, String(t))); }
+  $('crdst').value = '2'; $('crsrc').value = '1';
+  $('crgo').onclick = () => {
+    const x = core.x, a = Number($('crsrc').value), b = Number($('crdst').value);
+    if (a === b) { say('PICK TWO DIFFERENT TRACKS'); return; }
+    let n = -1;
+    edit(() => { n = x.gv_respond(a, b, Number($('crhow').value), Number($('crafter').value)); });
+    if (n === 0) say(`T${a + 1} HAS NO GAPS FOR AN ANSWER (OR NO NOTES): THIN IT OUT FIRST`);
+  };
   $('glgo').onclick = () => {
     const x = core.x;
     if (x.gv_bpm_glide_left()) { x.gv_bpm_glide(0, 0); say('TEMPO GLIDE STOPPED'); return; }

@@ -424,6 +424,62 @@ EXPORT void gv_set_cc_val(int t, int i, int v) {
     S.track[t].cc_last = SEQ_CC_NONE;
 }
 
+/* ---- CALL AND RESPONSE (LIVE tab) ----
+ * gv_respond(src, dst, how, after): track dst answers track src. dst gets
+ * src's length and step rate, and plays src's phrase `after` later (0 = half
+ * the pattern, 1 = a bar, 2 = two beats, 3 = a beat), only in src's gaps, so
+ * the two take turns. how: 0 ECHO (the same notes), 1 UP A THIRD, 2 DOWN A
+ * THIRD, 3 UPSIDE DOWN (mirrored round the call's first note), 4 OCTAVE UP.
+ * Locked steps of dst stay. Returns the notes written, or -1. */
+EXPORT int gv_respond(int src, int dst, int how, int after) {
+    if (src < 0 || src >= SEQ_TRACKS || dst < 0 || dst >= SEQ_TRACKS || src == dst) return -1;
+    SeqTrack *a = &S.track[src], *b = &S.track[dst];
+    if (is_drums(src) || is_drums(dst)) { say("CALL AND RESPONSE IS FOR NOTE TRACKS"); return -1; }
+    if (b->locked) { U.track = dst; say_locked(); return -1; }
+    U.track = dst;
+    remember("ANSWER");
+    int len = a->len ? a->len : 16;
+    int per_bar = (SEQ_PPQN * 4) / seq_rate_ticks(a->rate);
+    if (per_bar < 1) per_bar = 1;
+    int shift = after == 1 ? per_bar : after == 2 ? per_bar / 2 : after == 3 ? per_bar / 4 : len / 2;
+    if (shift < 1) shift = 1;
+    shift %= len;
+    if (!shift) shift = len > 1 ? len / 2 : 0;
+    int first = -1;
+    for (int i = 0; i < len && first < 0; i++) if (a->step[i].on) first = a->step[i].note;
+    int d0 = first >= 0 ? gen_note_degree(&S, first) : 0;
+    seq_track_release(&S, dst);
+    b->len = (uint8_t)len;
+    b->rate = a->rate;
+    b->poly = 0;
+    int n = 0;
+    for (int i = 0; i < len; i++) {
+        SeqStep *st = &b->step[i];
+        if (st->lock) continue;
+        const SeqStep *call = &a->step[(i - shift + len) % len];
+        st->on = 0;
+        memset(st->more, 0, sizeof st->more);
+        if (!call->on || a->step[i].on) continue;   /* only in the call's gaps */
+        int note = call->note;
+        switch (how) {
+        case 1: note = gen_step_note(&S, note, 2); break;
+        case 2: note = gen_step_note(&S, note, -2); break;
+        case 3: note = gen_degree_note(&S, clampi(2 * d0 - gen_note_degree(&S, note), 0, 127)); break;
+        case 4: note = note + 12 <= 127 ? note + 12 : note; break;
+        default: break;
+        }
+        *st = *call;
+        st->note = (uint8_t)clampi(note, 0, 127);
+        st->vel = (uint8_t)clampi(call->vel * 9 / 10, 1, 127);
+        st->hold = 0;
+        st->lock = 0;
+        memset(st->more, 0, sizeof st->more);
+        n++;
+    }
+    snprintf(U.msg, sizeof U.msg, "T%d ANSWERS T%d: %d NOTES", dst + 1, src + 1, n);
+    return n;
+}
+
 /* ---- MORPH and TEMPO GLIDE (LIVE tab) ----
  * gv_morph_to(t, k, bars): t < 0 = every track that has slot k (a scene). */
 EXPORT int gv_morph_to(int t, int k, int bars) {

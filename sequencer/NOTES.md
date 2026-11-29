@@ -2464,6 +2464,19 @@ bpm_left: BPM moves (to - bpm) / left each bar line. A rate glide is not
 there: step rates are a few fixed values, so a glide between them would
 only be a jump; MORPH to a scene whose tracks have other rates is the way.
 
+W30. Call and response (PR 68), LIVE tab: write a short phrase on T2 (four
+    notes at the start, the rest empty). CALL AND RESPONSE: T3 ANSWERS T2
+    WITH THE CALL UP A THIRD AFTER HALF THE PATTERN, WRITE THE ANSWER. Play:
+    T2 asks, T3 answers in the gap, a third higher. Try UPSIDE DOWN and
+    AFTER A BEAT. UNDO brings T3's old pattern back.
+
+Call and response (PR 68): gv_respond(src, dst, how, after) writes into dst
+src's notes shifted by half the pattern, a bar, two beats or a beat (in src's
+own steps), only where src is silent, as an echo, a third up or down (scale
+degrees), mirrored round the call's first note, or an octave up; dst takes
+src's length and step rate. A one-off write, so it can be edited after;
+locked steps stay. Page only.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
