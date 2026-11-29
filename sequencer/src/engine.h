@@ -18,6 +18,8 @@
 #define SEQ_TICKS_PER_STEP 24       /* one step = a 1/16 note */
 #define SEQ_MAX_SWING 12            /* ticks the odd steps are delayed by */
 
+#define SEQ_CC_NONE 255
+
 typedef struct {
     uint8_t on;      /* 0 or 1 */
     uint8_t note;    /* 0..127 */
@@ -189,6 +191,11 @@ typedef struct {
     /* FOLLOW HARMONY (HARM_*, gen.h): how this track's notes follow the
      * HARMONY progression as they are sent. The pattern is unchanged. */
     uint8_t harm_mode;
+    /* CC LANE (the browser's piano roll): a MIDI CC sent on the track's
+     * channel as each step starts, when the value changes (and on step 1). */
+    uint8_t cc_on, cc_num;
+    uint8_t cc_val[SEQ_STEPS];  /* 0..127, SEQ_CC_NONE = keep the last value */
+    uint8_t cc_last;            /* value last sent (not saved) */
 } SeqTrack;
 
 /* Live playing and recording (M > LIVE; live.h has the functions). The

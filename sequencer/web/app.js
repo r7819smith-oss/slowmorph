@@ -8,7 +8,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', folded: [], cardsH: 0, view: 'edit' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', folded: [], cardsH: 0, view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -18,6 +18,7 @@ function readPrefs() {
       if (typeof v.in === 'string') p.in = v.in;
       if (typeof v.keysIn === 'string') p.keysIn = v.keysIn;
       if (['play', 'record', 'transpose', 'key'].includes(v.keysMode)) p.keysMode = v.keysMode;
+      if (['vel', 'prob', 'cc'].includes(v.lane)) p.lane = v.lane;
       if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
       if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
       if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
@@ -752,6 +753,87 @@ function drawRoll() {
       setCls(rollCells[r][i], cls);
     }
   }
+  drawLane();
+}
+
+// ---------------------------------------------------------------- lanes under the piano roll
+const laneCells = [];
+let laneKey = null;
+function buildLane() {
+  const g = $('lanegrid');
+  laneKey = document.createElement('div');
+  laneKey.className = 'lk';
+  g.appendChild(laneKey);
+  for (let i = 0; i < STEPS; i++) {
+    const c = document.createElement('div');
+    c.className = 'lc';
+    c.appendChild(document.createElement('b'));
+    g.appendChild(c);
+    laneCells.push(c);
+  }
+  // drag across the steps to draw: the height in the cell is the value
+  let rects = null;
+  const at = (e) => {
+    for (let i = 0; i < STEPS; i++) { const r = rects[i]; if (e.clientX >= r.left - 0.5 && e.clientX < r.right + 1) return { i, f: Math.max(0, Math.min(1, (r.bottom - e.clientY) / r.height)) }; }
+    return null;
+  };
+  const paint = (e, clear) => {
+    const hit = at(e);
+    if (!hit) return;
+    const x = core.x, t = x.gv_sel_track(), lane = $('lanesel').value;
+    if (hit.i >= x.gv_len(t)) return;
+    if (lane === 'cc') edit(() => x.gv_set_cc_val(t, hit.i, clear ? -1 : Math.round(hit.f * 127)), 0x4C430000 + t);
+    else if (!x.gv_step_on(t, hit.i)) return;
+    else if (lane === 'vel') edit(() => x.gv_set_step_vel(t, hit.i, Math.max(1, Math.round(hit.f * 127))), 0x4C560000 + t);
+    else edit(() => x.gv_set_step_prob(t, hit.i, Math.round(hit.f * 100)), 0x4C500000 + t);
+  };
+  g.addEventListener('contextmenu', (e) => e.preventDefault());
+  g.addEventListener('pointerdown', (e) => {
+    rects = laneCells.map((c) => c.getBoundingClientRect());
+    const clear = e.button === 2 || e.altKey;
+    g.setPointerCapture(e.pointerId);
+    paint(e, clear);
+    const move = (ev) => paint(ev, clear);
+    const up = () => { g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up); };
+    g.addEventListener('pointermove', move);
+    g.addEventListener('pointerup', up);
+    g.addEventListener('pointercancel', up);
+  });
+  $('lanesel').onchange = () => { prefs.lane = $('lanesel').value; savePrefs(); };
+  $('lanesel').value = prefs.lane;
+  const setCC = () => edit(() => core.x.gv_set_cc(core.x.gv_sel_track(), $('ccon').checked ? 1 : 0, Math.max(0, Math.min(127, parseInt($('ccnum').value, 10) || 0))));
+  $('ccon').onchange = setCC;
+  $('ccnum').onchange = setCC;
+  $('ccclear').onclick = () => {
+    const x = core.x, t = x.gv_sel_track();
+    edit(() => { for (let i = 0; i < STEPS; i++) x.gv_set_cc_val(t, i, -1); });
+    say(`CC LANE OF T${t + 1} CLEARED (UNDO BRINGS IT BACK)`);
+  };
+}
+function drawLane() {
+  const x = core.x, t = x.gv_sel_track(), lane = $('lanesel').value, len = x.gv_len(t), ph = x.gv_playhead(t);
+  const cc = lane === 'cc';
+  $('ccwrap').hidden = !cc;
+  const ae = document.activeElement;
+  if (cc) {
+    if (ae !== $('ccnum') && $('ccnum').value !== String(x.gv_cc_num(t))) $('ccnum').value = String(x.gv_cc_num(t));
+    $('ccon').checked = !!x.gv_cc_on(t);
+  }
+  setTxt(laneKey, cc ? `CC ${x.gv_cc_num(t)}${x.gv_cc_on(t) ? '' : ' (NOT SENDING)'}` : lane === 'vel' ? 'VELOCITY' : 'CHANCE %');
+  setTxt($('lanehint'), cc ? 'DRAG TO DRAW, RIGHT-CLICK TAKES A VALUE OFF' : 'DRAG ACROSS THE NOTES');
+  for (let i = 0; i < STEPS; i++) {
+    const c = laneCells[i];
+    let v = -1, max = 127;
+    if (i < len) {
+      if (cc) v = x.gv_cc_val(t, i);
+      else if (x.gv_step_on(t, i)) { if (lane === 'vel') v = x.gv_step_vel(t, i); else { v = x.gv_step_prob(t, i); max = 100; } }
+    }
+    setCls(c, 'lc' + (i % 4 === 0 ? ' beat' : '') + (i >= len ? ' out' : '') + (cc ? ' cc' : '') + (i === ph ? ' ph' : ''));
+    const h = v < 0 ? '0' : Math.max(4, (v / max) * 100).toFixed(0) + '%';
+    if (c.firstChild.style.height !== h) c.firstChild.style.height = h;
+    const tip = v < 0 ? (i < len ? (cc ? 'no value' : 'no note') : '') : String(v);
+    if (c.title !== tip) c.title = tip;
+  }
 }
 
 // ---------------------------------------------------------------- info box
@@ -1223,6 +1305,7 @@ async function main() {
   setView(prefs.view);
   buildInspector();
   buildRoll();
+  buildLane();
   wireInfo();
   wire();
   await startMidi();

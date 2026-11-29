@@ -22,6 +22,7 @@ typedef struct {
     SeqDrums drum;
     uint32_t drum_step_lock;
     uint8_t len, chord, poly;
+    uint8_t cc_val[SEQ_STEPS];   /* CC LANE values */
 } HistTrack;
 
 typedef struct {

@@ -233,6 +233,27 @@ const fakeMidi = () => {
   await page.selectOption('#keysmode', 'play');
   await page.selectOption('#keysin', '');
 
+  // lanes under the piano roll: draw a CC lane by dragging
+  await page.evaluate(() => window.genvolve.core.x.gv_select(1, 0, 0));
+  await page.waitForTimeout(100);
+  if (await page.$eval('#roll', (e) => !e.hidden)) {
+    await page.selectOption('#lanesel', 'cc');
+    await page.waitForTimeout(100);
+    const cells = await page.$$eval('#lanegrid .lc', (cs) => cs.slice(0, 4).map((c) => { const r = c.getBoundingClientRect(); return [r.left + r.width / 2, r.top + 4, r.bottom - 2]; }));
+    await page.mouse.move(cells[0][0], cells[0][1]);
+    await page.mouse.down();
+    await page.mouse.move(cells[3][0], cells[3][2], { steps: 6 });
+    await page.mouse.up();
+    const v = await page.evaluate(() => [0, 1, 2, 3].map((i) => window.genvolve.core.x.gv_cc_val(1, i)));
+    ok(v[0] > 80 && v[3] < 20 && v[1] >= v[3], `CC LANE drawn by dragging (${v.join(' ')})`);
+    await page.click('#ccon');
+    ok(await page.evaluate(() => window.genvolve.core.x.gv_cc_on(1) === 1), 'SEND turns the CC lane on');
+    await page.click('#ccon');
+    await page.click('#ccclear');
+    ok(await page.evaluate(() => window.genvolve.core.x.gv_cc_val(1, 0) === -1), 'CLEAR takes the values off');
+    await page.selectOption('#lanesel', 'vel');
+  } else ok(false, 'piano roll shown for T2');
+
   // VARIATION on the LIVE tab: A/B flips keep each version; MUTATE; AUTO FILL
   await page.keyboard.press('l');
   const a0 = await page.evaluate(() => window.genvolve.core.save());
