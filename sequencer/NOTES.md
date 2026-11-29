@@ -2182,6 +2182,32 @@ Recording Hybrid Kit, Electric Keyboards, Glitch and Wash, Grand Piano,
 Inspired by Nature, Instant Haus, KJ Sawka Mad Beatz, Latin Percussion, Voice
 Box). Kit and preset file names inside them could not be read from here, so
 kits are named for the browser search.
+Third pass (Roy, 2026-11-29: "Dub Techno has track 6 as percussion, but in
+genvolve it is notes", "if perc is better go that way, but they need to
+match", "use the actual names for the first one as they appear in Ableton,
+i.e. Operator/Zap Kick.adv"):
+- Browser **NEW FROM STYLE** now fills all 8 tracks: T1-T4 the style's four
+  parts (INSTRUMENT AS MADE), T5-T8 the genre's other instruments from
+  `style_extra_role()` (gen.c EXTRA table, e.g. DUB TECHNO = PADS, PERC,
+  SYNTH, ARP; some borrow a STYLE, e.g. AMBIENT T6 PADS/DRONE). Before, T5-T8
+  repeated the parts and only when in use. Locked tracks stay. The handheld
+  is unchanged (its NEW FROM STYLE still keeps T5-T8). BLANK leaves T5-T8 AS
+  MADE. `tools/starterpack/band.py` mirrors the table; make_pack.py stops if
+  setup 1 differs from what Genvolve makes, and marks setups 2-4 tracks
+  "change INSTRUMENT to X, STYLE Y".
+- Setup 1 of every genre names the exact preset file
+  (`tools/starterpack/presets.py`), each checked on Roy's Mac (Core Library
+  and Factory Packs folders): e.g. `Operator/Zapp Kick.adv`,
+  `Drum Rack/909 Core Kit.adg`, `Chop and Swing/Zoned Kit.adg`, with the
+  browser path. Drum kits were checked to have GM pads (kick C1, snare D1,
+  clap D#1, hats F#1/A#1); Boom Butter Kit, Riddim Rager Kit, LDre Cozy Kit
+  and Strutter Kit do not, so they are not used for DRUMS. Percussion Core
+  Kit has claves C#1, cabasa F#1, bongo A1, tambourine C#2: the PERC lanes.
+- Techno T1/T2 are the KICK and HATS parts (one note each, A0 and G2):
+  Operator Zapp Kick and Analog HiHat Bleep play any note, so no pad moving.
+W16. Browser NEW FROM STYLE in DUB TECHNO: T5 PADS, T6 PERC (drum grid,
+    shaker/rim/conga/bell lanes), T7 SYNTH, T8 ARP all play; matches setup 1
+    of the starter pack. Lock a track first: it stays.
 
 ## Testing without hardware
 

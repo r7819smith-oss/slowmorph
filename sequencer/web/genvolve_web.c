@@ -267,26 +267,34 @@ EXPORT int gv_style_count(void) { return style_count(); }
 EXPORT const char *gv_style_name(int k) { return style_name(k); }
 EXPORT int gv_style(void) { return S.style; }
 EXPORT void gv_set_style(int k) { S.style = clampi(k, 0, style_count() - 1); }
-static int track_in_use(int t) {
-    const SeqTrack *tr = &S.track[t];
-    return tr->gen.type != GEN_NONE || (tr->type == TRACK_DRUMS ? seq_drum_hits(tr) : gen_hits(&S, t)) > 0;
-}
 /* INSTRUMENT + STYLE per track (the page's TRACK card): 0 = as the track
  * was made (NEW FROM STYLE, a file, by hand), else a role whose pattern
  * comes from the chosen style. Saved as "wr TRACK ROLE STYLE" lines, which
  * the handheld skips. */
 
-/* NEW FROM STYLE with the handheld's default plan: T1-T4 get the style's
- * four parts, T5-T8 too if they are in use (empty ones stay empty). */
+/* NEW FROM STYLE in the browser: a whole 8-track band. T1-T4 get the
+ * style's four parts (as on the handheld); T5-T8 get the genre's other
+ * instruments (style_extra_role: e.g. DUB TECHNO PADS, PERC, SYNTH, ARP),
+ * shown on their TRACK card as INSTRUMENT + STYLE. BLANK empties all 8. */
 EXPORT void gv_new_from_style(void) {
     int st[SEQ_TRACKS], part[SEQ_TRACKS];
     for (int t = 0; t < SEQ_TRACKS; t++) {
-        st[t] = t < SEQ_BANK || track_in_use(t) ? S.style : STYLE_KEEP;
+        st[t] = S.style;
         part[t] = t % STYLE_PARTS;
     }
     snprintf(U.what, sizeof U.what, "NEW FROM STYLE");
-    style_apply_tracks(&S, S.style, st, part);
-    for (int t = 0; t < SEQ_TRACKS; t++) if (st[t] != STYLE_KEEP && !S.track[t].locked) { ROLE[t] = ROLE_ASIS; RSTYLE[t] = (uint8_t)S.style; }
+    style_apply_tracks(&S, S.style, st, part);   /* all 8: tempo, key and swing come from the style */
+    for (int t = 0; t < SEQ_TRACKS; t++) {
+        if (S.track[t].locked) continue;
+        ROLE[t] = ROLE_ASIS;
+        RSTYLE[t] = (uint8_t)S.style;
+        if (t < SEQ_BANK || S.style == STYLE_BLANK) continue;
+        int rs, role = style_extra_role(S.style, t - SEQ_BANK, &rs);
+        if (role == ROLE_ASIS) continue;
+        style_role_apply(&S, t, rs, role);
+        ROLE[t] = (uint8_t)role;
+        RSTYLE[t] = (uint8_t)rs;
+    }
     snprintf(U.msg, sizeof U.msg, "NEW %s PATTERNS", style_name(S.style));
 }
 

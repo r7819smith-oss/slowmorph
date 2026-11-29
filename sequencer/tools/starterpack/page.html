@@ -58,6 +58,10 @@ button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
 .snd{font-size:14.5px;line-height:1.45}
 .badge{display:inline-block;font:600 12px "IBM Plex Sans Condensed",sans-serif;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:4px;color:var(--mute);white-space:nowrap}
 .badge.Suite{color:var(--c6)}.badge.Standard{color:var(--c5)}
+.chg{background:#fff1c2;color:#3a2a00;font-size:13.5px;line-height:1.35;padding:6px 10px;border-bottom:1px solid var(--line)}
+.kit.file{font-size:16px;word-break:break-word}
+.gvnote{margin:-4px 0 12px;font-size:15px}
+.cm{color:#9a5b00;font-size:11px;letter-spacing:.04em}
 .alt{font-size:13.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px;margin-top:auto}
 .tipbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:12px 0 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
 .tipbar p{margin:0;max-width:85ch}
@@ -91,7 +95,7 @@ footer{border-top:1px solid var(--line);padding:16px 0 32px;font-size:13.5px;col
 <div class="wrap">
 <header>
   <h1>Genre starter pack: Genvolve T1-T8 in Ableton</h1>
-  <p class="lede">Pick a STYLE and a setup. Each strip is one track. The coloured header is what to set on Genvolve's TRACK card: <b>INSTRUMENT</b> and <b>STYLE</b>. The bold line is what to load on the Ableton MIDI track with the same number: the device, then the kit, or the patch to make in it. Everything is in Live 12 Suite or a Pack already on your Mac.</p>
+  <p class="lede">Pick a STYLE and a setup. Each strip is one track. The coloured header is what Genvolve puts on that track when you press <b>NEW FROM STYLE</b>: T1-T4 get the style's four parts, T5-T8 an INSTRUMENT and STYLE. Setup 1 matches it exactly and names the exact Ableton preset file to load (as in the browser, e.g. Operator/Zapp Kick.adv). Setups 2-4 mark any track whose INSTRUMENT you change on the TRACK card. Everything is in Live 12 Suite or a Pack already on your Mac.</p>
   <nav class="genres" id="genres" aria-label="Genres"></nav>
 </header>
 <main>
@@ -104,11 +108,11 @@ footer{border-top:1px solid var(--line);padding:16px 0 32px;font-size:13.5px;col
       <ol>
         <li><b>Ableton:</b> make 8 MIDI tracks. Track N: <i>MIDI From</i> IAC Driver (Bus 1), <b>Ch. N</b>, Monitor <b>In</b>. Drag the device from the browser (Library > Instruments or Drums, or Places > Packs) onto the track.</li>
         <li>Name and colour each Ableton track to match the strip, so the two screens agree.</li>
-        <li><b>Genvolve:</b> click T1 ... T8 to select it, then on the <b>TRACK</b> card set <b>INSTRUMENT</b> and <b>STYLE</b>. <b>NEW PATTERN</b> gives another take. INSTRUMENT DRUMS or PERC sets TYPE to DRUMS (8 LANES) by itself. Keep <b>DRUM MAP</b> on <b>GM</b>.</li>
+        <li><b>Genvolve:</b> pick the STYLE and press <b>NEW FROM STYLE</b>: it fills all 8 tracks. For a marked track in setups 2-4, click it, then on the <b>TRACK</b> card set <b>INSTRUMENT</b> and <b>STYLE</b>. <b>NEW PATTERN</b> gives another take. INSTRUMENT DRUMS or PERC sets TYPE to DRUMS (8 LANES) by itself. Keep <b>DRUM MAP</b> on <b>GM</b>.</li>
         <li>Two tracks can share a role (two PADS, two LEADs): give them different sounds and pan them apart.</li>
-        <li>Kit names are what to type into the browser search (Drums, or Packs for a pack's kits). Exact preset file names vary, so pick any kit the search finds in that pack.</li>
+        <li>Setup 1 gives the file and where it is: Library > Instruments > device, Library > Drums > Drum Rack, or Places > Packs > pack. Typing the name into the browser search finds it too.</li>
       </ol>
-      <p class="note">Preset names move between Live versions, so each sound says which device and how to set it, with a word in quotes to type into the browser search.</p>
+      <p class="note">Setups 2-4 name the device and a patch to make, or a kit to search for, so you can build your own variations.</p>
     </div>
     <div>
       <div class="pads" id="pads" aria-label="Drum Rack pads used by Genvolve's GM drum map"></div>
@@ -116,7 +120,7 @@ footer{border-top:1px solid var(--line);padding:16px 0 32px;font-size:13.5px;col
     </div>
   </div>
 </main>
-<footer>Recommendations use Live 12 Suite devices (Drift, Analog, Wavetable, Operator, Meld, Collision, Tension, Electric, Simpler, Granulator III) and packs installed on your Mac: Chop and Swing, Drum Essentials, Drumdrops Recording Hybrid Kit, Electric Keyboards, Glitch and Wash, Grand Piano, Inspired by Nature, Instant Haus, KJ Sawka Mad Beatz, Latin Percussion and Voice Box. Made from sequencer/docs/ableton-starter-pack.md in the slowmorph repository.</footer>
+<footer>Recommendations use Live 12 Suite devices (Drift, Analog, Wavetable, Operator, Meld, Collision, Tension, Electric, Simpler, Granulator III) and packs installed on your Mac: Chop and Swing, Drum Essentials, Drumdrops Recording Hybrid Kit, Electric Keyboards, Glitch and Wash, Grand Piano, Inspired by Nature, Instant Haus, KJ Sawka Mad Beatz, Latin Percussion, Beat Tools and Voice Box. Made from sequencer/docs/ableton-starter-pack.md in the slowmorph repository.</footer>
 </div>
 <script>
 {
@@ -133,9 +137,10 @@ function renderGenres(){
   document.getElementById('genres').innerHTML = DATA.map((g,i) =>
     `<button id="g-${slug(g.name)}" data-i="${i}" aria-pressed="${i===gi}">${esc(g.name)}</button>`).join('');
 }
+const gvText = t => t.change ? `change INSTRUMENT to ${t.role}, STYLE ${t.style}` : (t.part ? `${t.gv} part, as made` : `${t.gv} / ${t.gvstyle}, as made`);
 function trackText(g, s){
   return `${g.name}: ${s.name} (STYLE ${g.style}, ${g.bpm} BPM)\n` + s.tracks.map(t => {
-    return `T${t.n} ${t.role}${t.own ? '' : ' / '+t.style}: ${t.dev}, ${t.load}. ${t.how}`;
+    return `T${t.n} ${gvText(t)}: ${t.exact ? t.load : t.dev+', '+t.load}. ${t.how}`;
   }).join('\n') + `\nMix: ${s.tip}`;
 }
 function renderGenre(fresh){
@@ -143,8 +148,9 @@ function renderGenre(fresh){
   const strips = s.tracks.map(t => {
     const alt = t.alt ? `<div class="alt">Or: ${esc(t.alt)}</div>` : '';
     return `<article class="strip" style="--c:var(--c${t.n})">
-      <div class="top"><span class="num">T${t.n}</span><span class="role">${esc(t.role)}</span><span class="sty">STYLE ${esc(t.style)}</span></div>
-      <div class="body"><div class="load"><span class="dev">Ableton MIDI track ${t.n} · Ch. ${t.n}</span><span class="kit">${esc(t.dev)}: ${esc(t.load)}</span></div>
+      <div class="top"><span class="num">T${t.n}</span><span class="role">${esc(t.part && !t.change ? t.gv : t.role)}</span><span class="sty">${t.part && !t.change ? 'PART · AS MADE' : 'STYLE '+esc(t.style)}</span></div>
+      ${t.change ? `<div class="chg">Genvolve makes ${esc(t.part ? t.gv+' part' : t.gv+' / '+t.gvstyle)} here: change INSTRUMENT to <b>${esc(t.role)}</b>, STYLE <b>${esc(t.style)}</b></div>` : ''}
+      <div class="body"><div class="load"><span class="dev">Ableton MIDI track ${t.n} · Ch. ${t.n}</span><span class="kit${t.exact ? ' file' : ''}">${t.exact ? esc(t.load) : esc(t.dev)+': '+esc(t.load)}</span></div>
       <div class="snd">${esc(t.how)}</div><div class="ap"><b>Job:</b> ${esc(t.approach)}</div>${alt}</div></article>`;
   }).join('');
   document.getElementById('genre').innerHTML = `
@@ -152,13 +158,14 @@ function renderGenre(fresh){
     <p class="about">${esc(g.about)}</p></div>
     <div class="tabs" role="group" aria-label="Setups">${g.setups.map((x,i) => `<button id="s-${i}" data-s="${i}" aria-pressed="${i===si}"><b>${i+1}. ${esc(x.name)}</b></button>`).join('')}</div>
     <p class="idea">${esc(s.idea)}</p>
+    <p class="gvnote">${s.changes ? `<b>Genvolve:</b> press NEW FROM STYLE, then change the ${s.changes} marked track${s.changes>1?'s':''}.` : '<b>Genvolve:</b> exactly what NEW FROM STYLE makes, nothing to change. Ableton: load the preset files named below.'}</p>
     <div class="strips${fresh ? ' fresh' : ''}">${strips}</div>
     <div class="tipbar"><p><b>Mix:</b> ${esc(s.tip)}</p><button class="copy" id="copy">Copy this setup</button></div>`;
   const cmp = document.getElementById('cmp');
   cmp.innerHTML = `<thead><tr><th>Track</th>${g.setups.map((x,i) => `<th class="${i===si?'on':''}">${i+1}. ${esc(x.name)}</th>`).join('')}</tr></thead><tbody>` +
     [0,1,2,3,4,5,6,7].map(n => `<tr><td class="t" style="box-shadow:inset 4px 0 0 var(--c${n+1})">T${n+1}</td>${g.setups.map(x => {
       const t = x.tracks[n];
-      return `<td><span class="r">${esc(t.role)}${t.own ? '' : ' · STYLE '+esc(t.style)}</span><br><b>${esc(t.dev)}:</b> ${esc(t.load)}</td>`;
+      return `<td><span class="r">${t.change ? '<b class="cm">CHANGE</b> ' : ''}${esc(t.role)} · STYLE ${esc(t.style)}</span><br>${t.exact ? esc(t.load) : '<b>'+esc(t.dev)+':</b> '+esc(t.load)}</td>`;
     }).join('')}</tr>`).join('') + '</tbody>';
   document.getElementById('cmp-h').textContent = `All ${g.name} setups side by side`;
   for (const b of document.querySelectorAll('#genres button')) b.setAttribute('aria-pressed', +b.dataset.i === gi);
