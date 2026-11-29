@@ -2154,6 +2154,23 @@ W14. TRACK > INSTRUMENT: try KEYS, STAB, ARP, PERC and TEXTURE in DEEP HOUSE,
 W15. A track's ⟳ roll (or NEW PATTERN) on an INSTRUMENT track makes a new
     pattern in the same recipe (keeps the genre's rhythm).
 
+### Ableton genre starter pack (2026-11-29)
+
+Roy asked for a cheat sheet of Ableton stock instruments and kits to put on
+tracks 1-8 for each genre. `docs/ableton-starter-pack.md` (and the same as a
+page, `docs/ableton-starter-pack.html`, also published as the artifact
+"Genvolve Ableton starter pack" https://claude.ai/artifact/5BBvmwTLZXZLK1Kue5rZjv):
+16 genres, 3-4 eight-track setups each (51 in all; 4 for Ambient, Dub techno
+and Trip hop). Each track gives the Genvolve INSTRUMENT (+ STYLE when it
+borrows another genre), the approach, and an Ableton device with how to set
+it, tagged Standard/Suite with a fallback for lower editions (edition split
+from Ableton's Live 13 compare page, 2026-11-29). Also the Drum Rack pads the
+GM drum map hits, and the PERC lanes (shaker F#1, rim C#1, conga A1, bell
+C#2). Generated: edit `tools/starterpack/pack.py` (setups) or `sounds.py`
+(sound recipes), run `python3 tools/starterpack/make_pack.py`. Preset names
+are deliberately generic (device + settings + a search word), since they
+change between Live versions.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
