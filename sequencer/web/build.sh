@@ -24,7 +24,7 @@ BUILD=$(TZ=Europe/London git log -1 --format='%cd %h' --date=format-local:'%d %b
 V=$(git log -1 --format=%h 2>/dev/null || date +%s)
 sed -e "s/__BUILD__/$BUILD/" -e "s/href=\"style.css\"/href=\"style.css?v=$V\"/" -e "s/src=\"app.js\"/src=\"app.js?v=$V\"/" \
     web/index.html > web/dist/index.html
-for f in app.js core.js midifile.js clock.js share.js; do
+for f in app.js core.js midifile.js clock.js share.js library.js; do
     sed -e "s#from '\./\([a-z]*\.js\)'#from './\1?v=$V'#" -e "s#'genvolve\.wasm'#'genvolve.wasm?v=$V'#" \
         -e "s#'tick-worker\.js'#'tick-worker.js?v=$V'#" web/$f > web/dist/$f
 done

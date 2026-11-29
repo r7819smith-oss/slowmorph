@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { loadCore, seedOf, P, PARAMS, KIND, TRACKS } from '../core.js';
 import { Clock } from '../clock.js';
 import { encodeSet, decodeSet, setLink } from '../share.js';
+import { readLibrary, writeLibrary, entryFor, entryText, matches } from '../library.js';
 import { renderBars, renderTracks, renderSong, renderScene, storedScenes, writeMidi, writeZip, channelNames } from '../midifile.js';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -763,6 +764,23 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(x.gv_undo_count() === 3 && core.str(x.gv_undo_label(0)).startsWith('GROOVE') && core.str(x.gv_undo_label(2)) === 'GRID T2', `undo labels newest first (${[0, 1, 2].map((k) => core.str(x.gv_undo_label(k)))})`);
   x.gv_undo();
   ok(x.gv_redo_count() === 1 && core.str(x.gv_redo_label(0)).startsWith('GROOVE'), 'redo label');
+}
+
+// LIBRARY: entries keep the whole set, tags filter
+{
+  const core = await loadCore(wasm);
+  const mem = new Map(), store = { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => mem.set(k, String(v)) };
+  const e1 = await entryFor(core, 'NIGHT', ['DARK', 'CALM']);
+  core.x.gv_toggle(0, 1);
+  const e2 = await entryFor(core, 'DAY', ['BRIGHT']);
+  writeLibrary([e1, e2], store);
+  const l = readLibrary(store);
+  ok(l.length === 2 && l[0].name === 'NIGHT' && l[0].grid.length === 8 && l[0].grid[0].length === 32, 'two sets kept, with their grid pictures');
+  ok(matches(l[0], ['DARK']) && !matches(l[1], ['DARK']) && matches(l[1], [l[1].style]) && matches(l[0], []), 'tags and the style filter');
+  const text = await entryText(l[1]);
+  ok(text === core.save(), 'an entry opens as the same set');
+  store.setItem('genvolve.library', 'not json');
+  ok(readLibrary(store).length === 0, 'an unreadable library is empty, not an error');
 }
 
 console.log(`${passes} passed, ${fails} failed`);
