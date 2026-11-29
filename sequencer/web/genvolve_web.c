@@ -569,6 +569,11 @@ EXPORT void gv_mutate(int t, int amount) {
 EXPORT int gv_auto_fill(void) { return S.live.fill_every; }
 EXPORT int gv_auto_fill_all(void) { return S.live.fill_all; }
 EXPORT void gv_set_auto_fill(int every, int all) { live_set_auto_fill(&S, every, all); }
+/* SCENE LAUNCH (ARRANGE tab): live_set_launch; gv_launch_note sends scene k's note now. */
+EXPORT int gv_launch_ch(void) { return S.live.launch_ch; }
+EXPORT int gv_launch_base(void) { return S.live.launch_base; }
+EXPORT void gv_set_launch(int ch, int base) { live_set_launch(&S, ch, base); }
+EXPORT void gv_launch_note(int k) { live_launch_note(&S, k); }
 
 /* ---- a MIDI keyboard into the pattern (browser only) ----
  * gv_rec_note writes a played note into track t. Playing: on the step nearest

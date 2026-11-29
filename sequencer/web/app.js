@@ -582,6 +582,21 @@ function buildLive() {
   const setAF = () => { core.x.gv_set_auto_fill(Number($('afevery').value), Number($('afwho').value)); dirty = true; };
   $('afevery').onchange = setAF;
   $('afwho').onchange = setAF;
+  for (let c = 1; c <= 16; c++) $('slch').add(new Option(`CH ${c}`, String(c)));
+  for (let k = 0; k < 8; k++) $('slscene').add(new Option(`SCENE ${k + 1}`, String(k)));
+  const setSL = () => {
+    const base = Math.max(0, Math.min(120, parseInt($('slbase').value, 10) || 0));
+    core.x.gv_set_launch(Number($('slch').value), base);
+    dirty = true;
+  };
+  $('slch').onchange = setSL;
+  $('slbase').onchange = setSL;
+  $('slsend').onclick = () => {
+    const x = core.x, k = Number($('slscene').value);
+    if (!x.gv_launch_ch()) { say('PICK A SCENE LAUNCH CHANNEL FIRST'); return; }
+    x.gv_launch_note(k); clock.flush(performance.now());
+    say(`SENT NOTE ${x.gv_launch_base() + k} ON CH ${x.gv_launch_ch()} (SCENE ${k + 1})`);
+  };
   for (let k = 0; k < 8; k++) $('mphto').add(new Option(`SCENE ${k + 1}`, String(k)));
   $('mphgo').onclick = () => {
     const x = core.x, all = $('mphwho').value === 'all', t = x.gv_sel_track();
@@ -706,7 +721,16 @@ function buildArrange() {
   });
 }
 
+function drawLaunch() {
+  const x = core.x, ae = document.activeElement;
+  if (ae !== $('slch') && $('slch').value !== String(x.gv_launch_ch())) $('slch').value = String(x.gv_launch_ch());
+  if (ae !== $('slbase') && $('slbase').value !== String(x.gv_launch_base())) $('slbase').value = String(x.gv_launch_base());
+  const slc = x.gv_launch_ch();
+  setTxt($('slstate'), slc ? `SCENE 1 = NOTE ${x.gv_launch_base()} ON CH ${slc}` : '');
+}
+
 function drawArrange() {
+  guard('scene launch', drawLaunch);
   const x = core.x, n = x.gv_arr_n();
   $('arron').checked = !!x.gv_arr_on();
   if ($('arrend').value !== String(x.gv_arr_end())) $('arrend').value = String(x.gv_arr_end());

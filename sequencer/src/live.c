@@ -18,6 +18,7 @@ void live_init(Live *l) {
     memset(l, 0, sizeof *l);
     l->click_note = -1;
     l->quant = 1;
+    l->launch_base = 36;   /* C1 in Ableton's names */
     l->scene = l->scene_q = l->song_q = l->song_now = -1;
 }
 
@@ -467,6 +468,53 @@ void live_save(const Seq *s, FILE *f) {
     for (int t = 0; t < SEQ_TRACKS; t++)
         if (l->density[t]) fprintf(f, "ld %d %d\n", t, l->density[t]);
     if (l->fill_every) fprintf(f, "lfa %d %d\n", l->fill_every, l->fill_all);   /* AUTO FILL; older versions skip it */
+    if (l->launch_ch) fprintf(f, "lsl %d %d\n", l->launch_ch, l->launch_base);   /* SCENE LAUNCH; older versions skip it */
+}
+
+void live_set_launch(Seq *s, int ch, int base) {
+    s->live.launch_ch = (uint8_t)clampi(ch, 0, 16);
+    s->live.launch_base = (uint8_t)clampi(base, 0, 127);
+}
+
+void live_launch_note(Seq *s, int scene) {
+    const Live *l = &s->live;
+    if (!l->launch_ch || scene < 0) return;
+    int n = l->launch_base + scene;
+    if (n > 127) return;
+    uint8_t ch = (uint8_t)(l->launch_ch - 1);
+    out3(s, 0x90 | ch, (uint8_t)n, 100);
+    out3(s, 0x80 | ch, (uint8_t)n, 0);
+}
+
+/* The scene the arrangement starts on, or -1. */
+static int arr_first_scene(const Seq *s) {
+    return s->arr.on && s->arr.n ? s->arr.sec[0].scene : -1;
+}
+
+void live_launch_tick(Seq *s) {
+    Live *l = &s->live;
+    if (!l->launch_ch) return;
+    if (l->count_left) {   /* count-in: the first scene a beat before bar 1 */
+        if (l->count_left == SEQ_PPQN) live_launch_note(s, arr_first_scene(s) >= 0 ? arr_first_scene(s) : l->scene);
+        return;
+    }
+    uint32_t now = s->tick;
+    if (now == 0) {   /* Start with no count-in */
+        if (!l->count_in) live_launch_note(s, arr_first_scene(s) >= 0 ? arr_first_scene(s) : l->scene);
+        return;
+    }
+    if (now % BAR != 3 * SEQ_PPQN) return;   /* beat 4: the bar before a change */
+    uint32_t next = now / BAR + 1;   /* the bar line coming up */
+    if (l->scene_q >= 0 && next % (l->quant ? l->quant : 1) == 0) { live_launch_note(s, l->scene_q); return; }
+    const Arrange *a = &s->arr;
+    if (!a->on || !a->n || a->pos >= a->n) return;
+    if (a->bar + 1 < a->sec[a->pos].bars) return;
+    int p = a->pos + 1;
+    if (p >= a->n) {
+        if (a->end == ARR_STOP) return;
+        p = 0;
+    }
+    live_launch_note(s, a->sec[p].scene);
 }
 
 void live_set_auto_fill(Seq *s, int every, int all) {
@@ -489,6 +537,7 @@ int live_load_line(Seq *s, const char *line) {
     }
     if (sscanf(line, "lq %d", &a) == 1) { live_set_quant(s, a); return 1; }
     if (sscanf(line, "lfa %d %d", &a, &b) == 2) { live_set_auto_fill(s, a, b); return 1; }
+    if (sscanf(line, "lsl %d %d", &a, &b) == 2) { live_set_launch(s, a, b); return 1; }
     if (sscanf(line, "ld %d %d", &a, &b) == 2) {
         if (a >= 0 && a < SEQ_TRACKS) s->live.density[a] = (int8_t)clampi(b, -100, 100);
         return 1;

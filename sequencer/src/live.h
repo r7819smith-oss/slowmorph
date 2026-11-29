@@ -101,6 +101,16 @@ void live_arr_delete(Seq *s, int i);
 int  live_arr_where(const Seq *s, int *bar);
 void live_arr_save(const Seq *s, FILE *f);         /* called by seq_save (song data) */
 
+/* SCENE LAUNCH: with a channel set, a scene change (ARRANGE moving to its
+ * next section, or a queued scene coming in) also sends note base + scene on
+ * that channel, on beat 4 of the bar before, so a DAW with 1-bar launch
+ * quantization (Ableton: MIDI-map each scene's launch button) starts the same
+ * scene on the same bar line. Start sends the first scene one beat before
+ * the end of a count-in, or on the first tick without one. */
+void live_set_launch(Seq *s, int ch, int base);   /* ch 0 = off, 1-16; base 0-127 */
+void live_launch_tick(Seq *s);                    /* each playing tick (seq_tick) */
+void live_launch_note(Seq *s, int scene);         /* send scene's note now (for MIDI mapping); nothing when off */
+
 void live_save(const Seq *s, FILE *f);
 int  live_load_line(Seq *s, const char *line);   /* 1 if it was a live line */
 

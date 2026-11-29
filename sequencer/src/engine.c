@@ -422,7 +422,8 @@ void seq_tick(Seq *s) {
         if (s->clock_out && s->idle_tick++ % (SEQ_PPQN / 24) == 0) emit1(s, 0xF8);
         return;
     }
-    if (s->live.count_left) { live_count_tick(s); return; }   /* counting in: clock and click only */
+    if (s->live.count_left) { live_launch_tick(s); live_count_tick(s); return; }   /* counting in: clock and click only */
+    live_launch_tick(s);   /* SCENE LAUNCH notes, a beat ahead of a change */
     uint32_t now = s->tick;
     if (s->resync && now % (SEQ_PPQN * 4) == 0) {   /* bar line: the receiver's beat 1 */
         s->resync = 0;

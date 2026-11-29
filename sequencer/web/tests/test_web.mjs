@@ -766,6 +766,41 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(x.gv_redo_count() === 1 && core.str(x.gv_redo_label(0)).startsWith('GROOVE'), 'redo label');
 }
 
+// SCENE LAUNCH: a note per scene change, on beat 4 of the bar before
+{
+  const { core, clock, sent } = await fresh();
+  const x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  x.gv_select(0, 0, 0); core.set(P.LENGTH, 16);
+  for (let i = 0; i < 16; i++) x.gv_toggle(0, i);
+  x.gv_scene_store(0); x.gv_scene_store(1);
+  x.gv_arr_insert(0); x.gv_arr_set(0, 0, 0); x.gv_arr_set(0, 1, 1);   // section 1: scene 1, 1 bar
+  x.gv_arr_insert(1); x.gv_arr_set(1, 0, 1); x.gv_arr_set(1, 1, 2);   // section 2: scene 2, 2 bars
+  x.gv_arr_set_end(0); x.gv_arr_set_on(1);
+  ok(x.gv_launch_ch() === 0 && x.gv_launch_base() === 36 && !/^lsl /m.test(core.save()), 'SCENE LAUNCH off at first, first note 36, no line saved');
+  x.gv_set_launch(16, 36);
+  ok(/^lsl 16 36$/m.test(core.save()), 'saved as an lsl line');
+  const c2 = await loadCore(wasm);
+  ok(c2.load(core.save()) && c2.x.gv_launch_ch() === 16 && c2.x.gv_launch_base() === 36, 'and loads back');
+  clock.setMode('internal');
+  let now = 0;
+  clock.togglePlay(now);
+  for (; core.tickPos() < 4 * 384 + 2; now += 5) clock.pump(now);
+  clock.togglePlay(now);
+  const t1 = sent.filter((e) => e.m[0] === 0x90 && e.m[2] > 0);
+  const t0 = t1[0].t, beat = 500;
+  const la = sent.filter((e) => e.m[0] === 0x9F && e.m[2] > 0).map((e) => ({ n: e.m[1], b: Math.round((e.t - t0) / beat) }));
+  const want = [{ n: 36, b: 0 }, { n: 37, b: 3 }, { n: 36, b: 11 }];
+  ok(JSON.stringify(la.slice(0, 3)) === JSON.stringify(want), `notes for scene 1 at Start, scene 2 on beat 4 of bar 1, scene 1 on beat 4 of bar 3 (${JSON.stringify(la)})`);
+  ok(sent.some((e) => e.m[0] === 0x8F && e.m[1] === 37), 'each launch note has its note off');
+  sent.length = 0;
+  x.gv_launch_note(2); clock.pump(now += 5);
+  ok(sent.length >= 1 && sent[0].m[0] === 0x9F && sent[0].m[1] === 38, 'SEND NOTE sends scene 3 note 38 now');
+  x.gv_set_launch(0, 36); sent.length = 0; x.gv_launch_note(2); clock.pump(now += 5);
+  ok(sent.length === 0, 'off: SEND NOTE sends nothing');
+}
+
 // LIBRARY: entries keep the whole set, tags filter
 {
   const core = await loadCore(wasm);

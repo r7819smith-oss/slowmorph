@@ -2528,6 +2528,24 @@ a canvas, so the list never loads a set to draw it. The STYLE is the genre
 tag; moods are a fixed list. Opening is gv_load_keep (one UNDO step). A
 full localStorage says so. Scenes (the slots) are inside each set.
 
+W35. Ableton scene launch (PR 73): store scenes 1 and 2 (LIVE), then on the
+    ARRANGE tab add two sections (scene 1, 2 bars; scene 2, 2 bars), ARRANGE
+    ON. SCENE LAUNCH CHANNEL 16. In Ableton: Global Quantization 1 Bar,
+    Cmd+M, click scene 1's launch button, SCENE 1 + SEND NOTE; scene 2 the
+    same; Cmd+M off. Put different clips in Ableton's scenes 1 and 2 and
+    press play: Ableton's scenes change on the same bar lines as
+    Genvolve's sections. Queue scene 2 on the LIVE tab: Ableton follows.
+
+Scene launch (PR 73): Live.launch_ch (0 off, 1-16) and launch_base (36),
+saved as "lsl CH BASE". live_launch_tick runs each playing tick: on beat 4
+of a bar (tick 288 of 384) it looks ahead to the bar line; a queued scene
+that comes in there, else ARRANGE moving to its next section (none after
+the last with STOP), sends note base + scene (on, then off at once). Start
+sends the first scene one beat before the end of a count-in, or on tick 0
+without one (Ableton then launches it at its next bar). A beat ahead is
+because Ableton quantizes a launch to the next bar line. The handheld has
+the same engine but no menu row for it yet.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
