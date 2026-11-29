@@ -2115,6 +2115,25 @@ W10. TRACK card > INSTRUMENT + STYLE: e.g. T1 DRUMS / TECHNO, T2 BASS /
     SAVE FILE (`wr` lines, which the handheld ignores).
 W11. Hover over buttons, faders, grid cells and the piano roll: the box at
     the bottom says what each does.
+W12. EXPORT MIDI (or click the LOOP pill in the header): BARS 4, ONE FILE
+    PER TRACK, DOWNLOAD .MID. Drag each file from Downloads into a clip slot
+    of the matching Ableton track: the clip is exactly 4 bars and plays in
+    time with the others. LOOP EVERY BARS makes a 999+ bar pattern loop.
+W13. Live take: Ableton Global Quantization 1 Bar, arm the tracks, press
+    Play, press the clip record buttons, then after the LOOP number of bars
+    click the clips to play: whole-bar clips that loop in time.
+
+Recording into Ableton (2026-11-29). The header's LOOP pill is how many bars
+the whole pattern takes to repeat from bar 1 (LCM of every used track's
+steps x step rate, its chain and the HARMONY progression; REALIGN caps it;
+`~` means evolution, chance, rests or shuffle make passes differ:
+gv_cycle_bars / gv_cycle_varies in web/genvolve_web.c). EXPORT MIDI plays
+the pattern on a second copy of the core (web/midifile.js), from bar 1 for
+exactly BARS bars, and writes a type 1 .mid (96 ticks a beat, a track per
+MIDI channel, notes still sounding end on the last bar line); with ONE FILE
+PER TRACK each channel gets its own file. Ableton's Start always begins
+Genvolve on bar 1 and Song Position keeps it on Ableton's bars, so a live
+take and an exported file line up the same way.
 
 Per-track INSTRUMENT + STYLE reuses the handheld's style parts. Where a
 style has no part for an instrument a close one is borrowed: e.g. AMBIENT

@@ -1,7 +1,8 @@
 // Genvolve in the browser: the page. The music logic is the handheld's own C
 // code (genvolve.wasm, see core.js); this file draws it, takes the clicks and
 // talks Web MIDI.
-import { loadCore, P, KIND, TRACKS, STEPS, LANES } from './core.js';
+import { loadCore, spareCore, P, KIND, TRACKS, STEPS, LANES } from './core.js';
+import { renderBars, writeMidi, channelNames } from './midifile.js';
 import { Clock } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
@@ -573,6 +574,8 @@ function drawHeader(now) {
   p.classList.toggle('on', playing);
   p.disabled = clock.mode === 'ableton';
   setTxt($('pos'), playing ? `BAR ${core.bar()}` : 'STOPPED');
+  setTxt($('loop'), loopText());
+  if (!$('export').hidden) drawExport();
   const bpm = clock.mode === 'ableton' && clock.extBpm ? clock.extBpm.toFixed(1) : String(core.bpm());
   setTxt($('tempo'), bpm + ' BPM');
   $('sendclockwrap').hidden = clock.mode === 'ableton';
@@ -604,6 +607,47 @@ function download() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   say('SAVED genvolve.pat: RENAME IT seq4h.pat FOR THE HANDHELD');
+}
+
+// ---------------------------------------------------------------- MIDI export
+let spare = null;
+function loopText() {
+  const n = core.x.gv_cycle_bars(), varies = core.x.gv_cycle_varies();
+  return (n ? `LOOP ${n} BAR${n > 1 ? 'S' : ''}` : 'LOOP 999+ BARS') + (varies ? ' ~' : '');
+}
+function openExport() {
+  const n = core.x.gv_cycle_bars();
+  $('xbars').value = String(n && n <= 64 ? n : 8);
+  drawExport();
+  $('export').hidden = false;
+}
+function drawExport() {
+  const n = core.x.gv_cycle_bars(), varies = core.x.gv_cycle_varies();
+  let t = n ? `The whole pattern repeats every ${n} bar${n > 1 ? 's' : ''} from Ableton's bar 1, so a clip of ${n} bar${n > 1 ? 's' : ''} (or a multiple) loops seamlessly.`
+    : 'The tracks take more than 999 bars to line up again, because their lengths and rates differ. LOOP EVERY BARS makes them start again together every BARS bars.';
+  if (varies) t += ' Evolution, chance, rests or shuffle are on, so each pass differs: the file is one take of it.';
+  setTxt($('xinfo'), t);
+}
+function safeName(s) { return s.replace(/[^A-Za-z0-9 _+-]+/g, '-').replace(/\s+/g, ' ').trim(); }
+function exportMidi() {
+  const bars = Math.max(1, Math.min(256, parseInt($('xbars').value, 10) || 1));
+  const { byCh, end } = renderBars(core, spare, bars);
+  const names = channelNames(core, core.styles());
+  const bpm = core.bpm();
+  const style = core.styles()[core.x.gv_style()] || 'GENVOLVE';
+  const tracks = [...byCh.keys()].sort((a, b) => a - b).map((ch) => ({ ch, name: names.get(ch) || `CH${ch + 1}`, events: byCh.get(ch) }));
+  if (!tracks.length) { say('NOTHING TO EXPORT: EVERY TRACK IS EMPTY OR MUTED'); return; }
+  const files = $('xsplit').checked
+    ? tracks.map((tr) => ({ name: `Genvolve ${safeName(tr.name)} ${bars} bars.mid`, data: writeMidi([tr], bpm, end, tr.name) }))
+    : [{ name: `Genvolve ${style} ${bars} bars.mid`, data: writeMidi(tracks, bpm, end, `Genvolve ${style}`) }];
+  files.forEach((f, k) => setTimeout(() => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([f.data], { type: 'audio/midi' }));
+    a.download = f.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }, k * 250));
+  say(`EXPORTED ${bars} BARS: ${files.length} MIDI FILE${files.length > 1 ? 'S' : ''} IN DOWNLOADS`);
 }
 
 // ---------------------------------------------------------------- controls
@@ -640,6 +684,18 @@ function wire() {
   };
   $('helpbtn').onclick = () => { $('help').hidden = !$('help').hidden; };
   $('helpclose').onclick = () => { $('help').hidden = true; };
+  $('exportbtn').onclick = () => { if ($('export').hidden) openExport(); else $('export').hidden = true; };
+  $('xclose').onclick = () => { $('export').hidden = true; };
+  $('xgo').onclick = exportMidi;
+  $('xcycle').onclick = () => { const n = core.x.gv_cycle_bars(); if (n) $('xbars').value = String(Math.min(256, n)); };
+  $('loop').onclick = openExport;
+  $('xrealign').onclick = () => {
+    const want = Math.max(1, parseInt($('xbars').value, 10) || 1), opts = [1, 2, 4, 8, 16, 32, 64];
+    const k = opts.reduce((b, v, i) => (Math.abs(v - want) < Math.abs(opts[b] - want) ? i : b), 0);
+    edit(() => core.set(P.REALIGN, k + 1));
+    $('xbars').value = String(core.x.gv_cycle_bars() || opts[k]);
+    say(`EVERY TRACK NOW STARTS AGAIN EVERY ${opts[k]} BAR${k ? 'S' : ''} (REALIGN)`);
+  };
 
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
@@ -671,6 +727,7 @@ function confirmTwice(id, text) {
 // ---------------------------------------------------------------- start
 async function main() {
   core = await loadCore('genvolve.wasm');
+  spare = await spareCore();
   const saved = localStorage.getItem(SAVE_KEY);
   if (saved && core.load(saved)) lastSaved = saved;
   clock = new Clock(core, send);

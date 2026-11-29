@@ -28,7 +28,7 @@ const fakeMidi = () => {
   }).listen(0);
   const url = `http://127.0.0.1:${server.address().port}/`;
   const browser = await chromium.launch();
-  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: process.argv[2] ? 2 : 1 });
+  const page = await browser.newPage({ acceptDownloads: true, viewport: { width: 1500, height: 1000 }, deviceScaleFactor: process.argv[2] ? 2 : 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -138,6 +138,23 @@ const fakeMidi = () => {
   await trackSel('INSTRUMENT').hover();
   ok(/INSTRUMENT/.test(await page.$eval('#info', (e) => e.textContent)), 'info box explains INSTRUMENT');
   if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: true });
+
+
+  // EXPORT MIDI: one exact file per track
+  ok(/^LOOP \d+ BARS?( ~)?$|^LOOP 999\+ BARS/.test(await page.$eval('#loop', (e) => e.textContent)), 'loop length in the header');
+  await page.click('#exportbtn');
+  ok(!(await page.$eval('#export', (d) => d.hidden)), 'export panel opens');
+  await page.fill('#xbars', '4');
+  await page.click('#xrealign');
+  await page.waitForTimeout(100);
+  const lt = await page.$eval('#loop', (e) => e.textContent);
+  ok(/^LOOP 4 BARS/.test(lt), `LOOP EVERY BARS makes it loop every 4 bars (${lt})`);
+  await page.fill('#xbars', '2');
+  await page.uncheck('#xsplit');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#xgo')]);
+  const mid = fs.readFileSync(await dl.path());
+  ok(/\.mid$/.test(dl.suggestedFilename()) && mid.slice(0, 4).toString() === 'MThd' && mid.length > 40, `downloads ${dl.suggestedFilename()} (${mid.length} bytes)`);
+  await page.click('#xclose');
 
   // saved in the browser across a reload
   await page.waitForTimeout(2500);

@@ -687,7 +687,11 @@ open its piano roll (note tracks) or its eight drum lanes (drum tracks).
 Each track can be given an INSTRUMENT (DRUMS, BASS, PADS, SYNTH, LEAD) and
 its own STYLE on the TRACK card, e.g. BASS in FUNK under PADS in AMBIENT:
 the pair picks the generator, range, note lengths and evolution. Hovering
-over anything explains it in the box at the bottom. Setup steps are on
+over anything explains it in the box at the bottom. To build an arrangement
+in Ableton, EXPORT MIDI writes exactly N bars of the pattern as .mid files
+(one per track) to drop into clips, and the LOOP pill says how many bars the
+pattern takes to repeat; recording live into clips also stays on Ableton's
+bars. Setup steps are on
 the page (SETUP + HELP) and in [NOTES.md](NOTES.md). Build it yourself with
 `sh web/build.sh` (needs clang and wasi-libc) and serve `web/dist/`.
 
