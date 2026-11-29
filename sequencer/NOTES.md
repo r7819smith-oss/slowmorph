@@ -2421,6 +2421,20 @@ read, so a reload does not load it again. A set is the handheld's own
 format, so one file or link works on both; browser-only things (ports, KEYS,
 folding, A/B) are not in it.
 
+W27. Scale and chord lock (PR 65): piano roll, the menu by HIGHER: SCALE
+    ONLY: only the scale's notes have rows; draw a line of notes, every one
+    is in the key. CHORD TONES: the chord's notes are lit blue and the title
+    shows the chord (HARMONY on: it changes with the progression); click a
+    row that is not lit: the note goes on the nearest chord note. ALL NOTES
+    as before. The choice is remembered.
+
+Scale and chord lock (PR 65): the roll's rows come from rowNotes (every
+note, or the scale's notes down from rollTop), so SCALE ONLY needs no
+snapping. gv_chord_tone(note) asks gen_harm_note(.., HARM_CHORD) whether the
+note is the chord's root, third or fifth (HARMONY's chord now, I when it is
+off); CHORD TONES clicks go to the nearest such note. Page only: nothing in
+the pattern changes.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

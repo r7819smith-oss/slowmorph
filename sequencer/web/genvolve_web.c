@@ -327,6 +327,14 @@ EXPORT const char *gv_role_name(int r) { return style_role_name(r); }
 /* ---- piano roll ---- */
 EXPORT int gv_poly(int t) { return S.track[t].poly; }
 EXPORT int gv_in_scale(int note) { return seq_in_scale(&S, note); }
+/* CHORD LOCK in the piano roll: the chord now (HARMONY's, or I when it is
+ * off) and whether a note is one of its tones (root, third, fifth). */
+static int chord_now(void) { return S.harm ? gen_harm_degree(&S, S.tick) : 0; }
+EXPORT int gv_chord_tone(int note) {
+    if (note < 0 || note > 127 || !seq_in_scale(&S, note)) return 0;
+    return gen_harm_note(&S, note, chord_now(), HARM_CHORD) == note;
+}
+EXPORT const char *gv_chord_roman(void) { return gen_harm_roman(chord_now()); }
 EXPORT int gv_base(int t) { return S.track[t].gen.base; }
 EXPORT int gv_span(int t) { return S.track[t].gen.span; }
 /* 2 = the step's own note, 1 = one of its chord notes (POLY tracks), 0 = no */
