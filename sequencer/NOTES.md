@@ -2135,12 +2135,24 @@ PER TRACK each channel gets its own file. Ableton's Start always begins
 Genvolve on bar 1 and Song Position keeps it on Ableton's bars, so a live
 take and an exported file line up the same way.
 
-Per-track INSTRUMENT + STYLE reuses the handheld's style parts. Where a
-style has no part for an instrument a close one is borrowed: e.g. AMBIENT
-PADS = DRONE PAD, TECHNO PADS = DRUM N BASS PAD, TECHNO LEAD = HOUSE LEAD,
-FUNK PADS = HIP HOP KEYS (see ROLE_MAP in web/genvolve_web.c). The new
-FUNK style is in the handheld too (M > STYLE), so it needs a new handheld
-build to show there; old files are unchanged.
+Per-track INSTRUMENT + STYLE (2026-11-29, second pass): every genre has a
+recipe for every instrument, built in src/gen.c (style_role_apply, PROFILE,
+role_preset): DRUMS, PERC (euclidean shaker/conga/rim/bell with the kit's
+kick, snare, clap and open hat muted), BASS, KEYS and STAB (rhythm templates
+plus a stacked chord), PADS (CHORDS generator, POLY), ARP, SYNTH (TURING riff
+in the genre's rhythm), LEAD (MOTIF/TURING phrased by LEAD_TPL, or DRIFT/BELL)
+and TEXTURE (sparse BELL with swell and rests). Rhythm templates
+(apply_template): one character a step, r root, o octave, f fifth, t third,
+s seventh, n ninth, a approach, x generator note, g ghost, ? half the time,
+- tie, . rest, upper case accent, | alternatives. Instrument numbers are
+stored in `wr` lines: DRUMS 1, BASS 2, PADS 3, SYNTH 4, LEAD 5, KEYS 6, ARP
+7, STAB 8, PERC 9, TEXTURE 10. New genres DEEP HOUSE, DUB TECHNO, TRANCE,
+SYNTHWAVE, LO-FI, UK GARAGE, REGGAE (and FUNK) are on the handheld too (M >
+STYLE, new kits in drum.c); they need a new handheld build to show there.
+W14. TRACK > INSTRUMENT: try KEYS, STAB, ARP, PERC and TEXTURE in DEEP HOUSE,
+    TRANCE and REGGAE; STYLE menu: the seven new genres, NEW FROM STYLE.
+W15. A track's ⟳ roll (or NEW PATTERN) on an INSTRUMENT track makes a new
+    pattern in the same recipe (keeps the genre's rhythm).
 
 ## Testing without hardware
 

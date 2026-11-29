@@ -58,7 +58,6 @@ static struct {
 static char LABEL[32], VAL[32], TXT[64];
 
 /* INSTRUMENT + STYLE per track (see apply_role) */
-enum { ROLE_ASIS, ROLE_DRUMS, ROLE_BASS, ROLE_PADS, ROLE_SYNTH, ROLE_LEAD, ROLE_COUNT };
 static uint8_t ROLE[SEQ_TRACKS], RSTYLE[SEQ_TRACKS];
 
 
@@ -251,9 +250,11 @@ EXPORT void gv_lane_solo_toggle(int t, int l) { seq_lane_solo_toggle(&S, t, l); 
 EXPORT void gv_lane_lock_toggle(int t, int l) { seq_drum_lock(&S, t, l); }
 EXPORT void gv_audition_lane(int t, int l) { seq_audition(&S, S.track[t].channel, S.lane_note[l], 100); }
 
+static void apply_role(int t);
 static void roll(int t) {
     U.track = t;
     if (S.track[t].locked) { say_locked(); return; }
+    if (ROLE[t]) { apply_role(t); return; }   /* an INSTRUMENT track: a new pattern in its recipe */
     if (!is_drums(t) && S.track[t].gen.type == GEN_NONE) { say("NO GENERATOR: PICK ONE UNDER GENERATE"); return; }
     remember("ROLL");
     gen_roll(&S, t);
@@ -289,58 +290,27 @@ EXPORT void gv_new_from_style(void) {
     snprintf(U.msg, sizeof U.msg, "NEW %s PATTERNS", style_name(S.style));
 }
 
-/* Which part of which style plays each role, per style: BASS, PADS, SYNTH,
- * LEAD. A style without such a part borrows the nearest one from a related
- * style (AMBIENT's pads are DRONE's, TECHNO's are DRUM N BASS's ...). Tempo
- * and key stay the song's. */
-typedef struct { int8_t st, part; } RolePart;
-static const RolePart ROLE_MAP[STYLE_COUNT][4] = {
-    [STYLE_AMBIENT] = {{STYLE_AMBIENT, 0}, {STYLE_DRONE, 1}, {STYLE_AMBIENT, 1}, {STYLE_AMBIENT, 2}},
-    [STYLE_TECHNO] = {{STYLE_TECHNO, 2}, {STYLE_DNB, 1}, {STYLE_TECHNO, 3}, {STYLE_HOUSE, 2}},
-    [STYLE_MELODIC] = {{STYLE_MELODIC, 0}, {STYLE_HIPHOP, 1}, {STYLE_MELODIC, 1}, {STYLE_MELODIC, 2}},
-    [STYLE_BLANK] = {{STYLE_BLANK, 0}, {STYLE_BLANK, 0}, {STYLE_BLANK, 0}, {STYLE_BLANK, 0}},
-    [STYLE_DRONE] = {{STYLE_DRONE, 0}, {STYLE_DRONE, 1}, {STYLE_DRONE, 2}, {STYLE_DRONE, 3}},
-    [STYLE_HIPHOP] = {{STYLE_HIPHOP, 0}, {STYLE_HIPHOP, 1}, {STYLE_MELODIC, 1}, {STYLE_HIPHOP, 2}},
-    [STYLE_DNB] = {{STYLE_DNB, 0}, {STYLE_DNB, 1}, {STYLE_DNB, 2}, {STYLE_HIPHOP, 2}},
-    [STYLE_HOUSE] = {{STYLE_HOUSE, 0}, {STYLE_HOUSE, 1}, {STYLE_TECHNO, 3}, {STYLE_HOUSE, 2}},
-    [STYLE_TRIPHOP] = {{STYLE_TRIPHOP, 0}, {STYLE_TRIPHOP, 1}, {STYLE_DRONE, 2}, {STYLE_TRIPHOP, 2}},
-    [STYLE_FUNK] = {{STYLE_FUNK, 0}, {STYLE_HIPHOP, 1}, {STYLE_FUNK, 1}, {STYLE_FUNK, 2}},
-};
-static const char *ROLE_NAMES[ROLE_COUNT] = {"AS MADE", "DRUMS", "BASS", "PADS", "SYNTH", "LEAD"};
-
 /* A new pattern on track t for its role and style. */
 static void apply_role(int t) {
-    SeqTrack *tr = &S.track[t];
     int role = ROLE[t], sty = RSTYLE[t] < STYLE_COUNT ? RSTYLE[t] : 0;
     if (role == ROLE_ASIS) return;
-    if (tr->locked) { say_locked(); return; }
-    int st[SEQ_TRACKS], part[SEQ_TRACKS];
-    for (int k = 0; k < SEQ_TRACKS; k++) { st[k] = STYLE_KEEP; part[k] = k % STYLE_PARTS; }
-    if (role == ROLE_DRUMS) {
-        if (tr->type != TRACK_DRUMS) seq_track_type(&S, t, TRACK_DRUMS);
-        st[t] = sty;
-        part[t] = STYLE_PARTS - 1;
-    } else {
-        if (tr->type == TRACK_DRUMS) seq_track_type(&S, t, TRACK_NOTES);
-        st[t] = ROLE_MAP[sty][role - ROLE_BASS].st;
-        part[t] = ROLE_MAP[sty][role - ROLE_BASS].part;
-    }
+    if (S.track[t].locked) { say_locked(); return; }
     U.track = t;
     remember("INSTRUMENT");
-    style_apply_tracks(&S, S.style, st, part);
-    snprintf(U.msg, sizeof U.msg, "T%d: %s IN %s STYLE", t + 1, ROLE_NAMES[role], style_name(sty));
+    style_role_apply(&S, t, sty, role);
+    snprintf(U.msg, sizeof U.msg, "T%d: %s IN %s STYLE", t + 1, style_role_name(role), style_name(sty));
 }
 /* NEW PATTERN: another one for the role and style (or a plain roll when AS MADE). */
 EXPORT void gv_reapply_role(int t) {
     if (t < 0 || t >= SEQ_TRACKS) return;
-    if (ROLE[t] == ROLE_ASIS) gv_roll(t); else apply_role(t);
+    roll(t);
 }
 EXPORT void gv_audition_note(int t, int note) {
     if (t >= 0 && t < SEQ_TRACKS && note >= 0 && note < 128) seq_audition(&S, S.track[t].channel, note, 100);
 }
 EXPORT int gv_role(int t) { return ROLE[t]; }
 EXPORT int gv_role_style(int t) { return RSTYLE[t]; }
-EXPORT const char *gv_role_name(int r) { return ROLE_NAMES[r < 0 || r >= ROLE_COUNT ? 0 : r]; }
+EXPORT const char *gv_role_name(int r) { return style_role_name(r); }
 
 /* ---- piano roll ---- */
 EXPORT int gv_poly(int t) { return S.track[t].poly; }
@@ -665,7 +635,7 @@ static void text(int id, int v, char *out) {
     out[0] = 0;
     switch (id) {
     case P_SCALE: snprintf(out, 24, "%s", scale_name(v)); break;
-    case P_ROLE: snprintf(out, 24, "%s", ROLE_NAMES[v % ROLE_COUNT]); break;
+    case P_ROLE: snprintf(out, 24, "%s", style_role_name(v)); break;
     case P_RSTYLE: snprintf(out, 24, "%s", style_name(v)); break;
     case P_ROOT: snprintf(out, 24, "%s", ROOTS[v % 12]); break;
     case P_KEYMODE: { static const char *K[3] = {"KEEP NOTES", "SNAP NOTES INTO KEY", "MOVE ALL NOTES (AT BAR)"}; snprintf(out, 24, "%s", K[v % 3]); break; }

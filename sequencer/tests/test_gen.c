@@ -1343,6 +1343,82 @@ static void test_ambient_kit_sparse(void) {
     CHECK(per_bar > 1.0 && per_bar < 3.0);
 }
 
+/* The genre-profile styles: tempo, four parts, and their rhythm templates. */
+static void test_profile_genres(void) {
+    static const int bpm[] = {122, 120, 138, 100, 80, 132, 75};
+    for (int st = STYLE_FIRST_PROFILE; st < STYLE_COUNT; st++) {
+        Seq s;
+        seq_init(&s, NULL, NULL);
+        style_apply(&s, st, 0);
+        CHECK(s.bpm == bpm[st - STYLE_FIRST_PROFILE] && strlen(style_name(st)) <= 11);
+        CHECK(style_part_is_drums(st, 3) && !style_part_is_drums(st, 0));
+        for (int t = 0; t < 4; t++) CHECK(hits(&s, t) > 0 && strlen(style_part_name(st, t)) >= 3 && strlen(style_part_name(st, t)) <= 6);
+        for (int t = 0; t < 3; t++)
+            for (int i = 0; i < s.track[t].len; i++)
+                if (s.track[t].step[i].on) CHECK(seq_in_scale(&s, s.track[t].step[i].note));
+        CHECK(s.track[0].harm_mode == HARM_ROOT);   /* the bass follows the chords' roots */
+    }
+    /* Trance: the rolling offbeat bass leaves every beat to the kick. */
+    for (int r = 0; r < 20; r++) {
+        Seq s;
+        seq_init(&s, NULL, NULL);
+        style_apply(&s, STYLE_TRANCE, 0);
+        const SeqTrack *b = &s.track[0];
+        for (int i = 0; i < b->len; i++) {
+            if (i % 4 == 0) CHECK(!b->step[i].on);
+            else if (i % 4 != 3 || i % 16 != 15) CHECK(b->step[i].on);
+        }
+    }
+    /* Reggae one drop: no kick on the one, kick on 3. */
+    {
+        Seq s;
+        seq_init(&s, NULL, NULL);
+        seq_track_type(&s, 3, TRACK_DRUMS);
+        style_apply(&s, STYLE_REGGAE, 0);
+        const SeqTrack *d = &s.track[3];
+        CHECK(d->type == TRACK_DRUMS && !d->drum.vel[0][0] && d->drum.vel[0][8]);
+    }
+    /* House keys: chords off the beat, with a seventh stacked on. */
+    {
+        Seq s;
+        seq_init(&s, NULL, NULL);
+        style_role_apply(&s, 1, STYLE_HOUSE, ROLE_KEYS);
+        CHECK(s.track[1].chord == CHORD_SEVENTH && hits(&s, 1) >= 4);
+        for (int i = 0; i < s.track[1].len; i++) if (s.track[1].step[i].on) CHECK(i % 4 != 0);
+    }
+}
+
+/* Every instrument in every genre makes a sensible track. */
+static void test_roles(void) {
+    CHECK(strcmp(style_role_name(ROLE_PERC), "PERC") == 0 && strcmp(style_role_name(ROLE_ASIS), "AS MADE") == 0);
+    for (int st = 0; st < STYLE_COUNT; st++)
+        for (int role = ROLE_DRUMS; role < ROLE_COUNT; role++) {
+            Seq s;
+            seq_init(&s, NULL, NULL);
+            CHECK(style_role_apply(&s, 4, st, role) == 0);
+            const SeqTrack *tr = &s.track[4];
+            int drums = role == ROLE_DRUMS || role == ROLE_PERC;
+            CHECK((tr->type == TRACK_DRUMS) == drums);
+            if (drums) {
+                CHECK(seq_drum_hits(tr) > 0);
+                if (role == ROLE_PERC) for (int i = 0; i < tr->len; i++) CHECK(!tr->drum.vel[0][i] && !tr->drum.vel[1][i]);
+                continue;
+            }
+            CHECK(hits(&s, 4) > 0);
+            int lo = 127, hi = 0;
+            for (int i = 0; i < tr->len; i++)
+                if (tr->step[i].on) { CHECK(seq_in_scale(&s, tr->step[i].note)); if (tr->step[i].note < lo) lo = tr->step[i].note; if (tr->step[i].note > hi) hi = tr->step[i].note; }
+            if (role == ROLE_BASS) CHECK(hi < 60);                 /* bass stays low */
+            if (role == ROLE_LEAD || role == ROLE_TEXTURE) CHECK(lo >= 55);   /* leads and textures sit high */
+            if (role == ROLE_PADS) CHECK(tr->poly);                 /* real chords */
+        }
+    /* a locked track is left alone */
+    Seq s;
+    seq_init(&s, NULL, NULL);
+    s.track[2].locked = 1;
+    CHECK(style_role_apply(&s, 2, STYLE_TECHNO, ROLE_BASS) == -1);
+}
+
 int main(void) {
     test_scale_helpers();
     test_follow();
@@ -1364,6 +1440,8 @@ int main(void) {
     test_blank_style();
     test_style_tracks();
     test_new_styles();
+    test_profile_genres();
+    test_roles();
     test_ambient_kit_sparse();
     test_save_all_slots();
     if (fails) { fprintf(stderr, "%d generator check(s) failed\n", fails); return 1; }
