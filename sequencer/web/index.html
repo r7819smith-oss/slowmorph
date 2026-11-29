@@ -23,6 +23,7 @@
   <label id="sendclockwrap" data-help="With Genvolve as the clock: also send MIDI clock and Start/Stop, so Ableton (set to EXT) can follow."><input type="checkbox" id="sendclock"> SEND CLOCK</label>
   <span id="clockstatus" class="status"></span>
   <span class="hright">
+    <button id="libbtn" data-help="LIBRARY: sets you keep in this browser, with pictures and tags (genre and mood) to find them again.">LIBRARY</button>
     <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
     <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">HELP</button>
   </span>
@@ -134,6 +135,16 @@
   <section id="inspector" class="inspector"></section>
 </main>
 
+<section id="library" class="help xport libpanel" hidden>
+  <button id="lclose" class="close" data-help="Close this panel.">CLOSE</button>
+  <h2>LIBRARY</h2>
+  <p class="xrow"><label data-help="A name for the set as it is now.">NAME <input id="lname" maxlength="32"></label>
+    <span id="lmoods" class="chips" data-help="Moods to find it by (the STYLE is added as its genre)."></span>
+    <button id="lsave" class="go" data-help="Keep the set as it is now in the library (in this browser).">SAVE TO LIBRARY</button></p>
+  <p class="xrow"><span class="lanehint">SHOW</span> <span id="lfilter" class="chips" data-help="Click tags to show only the sets that have all of them."></span> <span id="lcount" class="lanehint"></span></p>
+  <div id="lgrid" class="libgrid"></div>
+  <p class="lanehint">Kept in this browser only. To move a set to another Mac or the handheld use SHARE or SAVE.</p>
+</section>
 <section id="ports" class="help xport" hidden>
   <button id="pclose" class="close" data-help="Close this panel.">CLOSE</button>
   <h2>A MIDI PORT FOR EACH TRACK</h2>
@@ -202,6 +213,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Library:</b> LIBRARY keeps sets in this browser with a picture, the style and moods; click tags to find them, click a picture to open one.</li>
     <li><b>History:</b> the triangle right of REDO lists the last changes; click one to go back to just before it.</li>
     <li><b>Per-track ports:</b> PER TRACK sends any track to its own MIDI port (the FM1 or the Digitone on USB) while the rest go to MIDI OUT.</li>
     <li><b>Groove (LIVE tab):</b> MPC swing, LAID BACK, PUSHED, HUMAN, DRUNK or ACCENTS written into a track's timing and velocities; FLAT puts the timing straight again.</li>

@@ -373,6 +373,27 @@ const fakeMidi = () => {
   await page.mouse.click(5, 300);
   ok(await page.$eval('#history', (e) => e.hidden), 'a click elsewhere closes it');
 
+  // LIBRARY: save two sets with moods, filter, open one
+  await page.click('#libbtn');
+  const libA = await page.evaluate(() => window.genvolve.core.save());
+  await page.fill('#lname', 'night drive');
+  await page.click('#lmoods .chip:has-text("DARK")');
+  await page.click('#lsave');
+  await page.waitForFunction(() => document.querySelectorAll('#lgrid .libcard').length === 1);
+  await page.evaluate(() => window.genvolve.core.x.gv_toggle(2, 2));
+  await page.fill('#lname', 'morning');
+  await page.click('#lmoods .chip:has-text("BRIGHT")');
+  await page.click('#lsave');
+  await page.waitForFunction(() => document.querySelectorAll('#lgrid .libcard').length === 2);
+  await page.click('#lfilter .chip:has-text("DARK")');
+  const shownLib = await page.$$eval('#lgrid .libcard b', (b) => b.map((e) => e.textContent));
+  ok(shownLib.join() === 'NIGHT DRIVE', `LIBRARY: the DARK filter shows one set (${shownLib})`);
+  await page.click('#lgrid .libcard .go');
+  await page.waitForFunction((a) => window.genvolve.core.save() === a, libA, { timeout: 3000 }).catch(() => {});
+  ok(await page.evaluate((a) => window.genvolve.core.save() === a, libA), 'OPEN brings that set back');
+  ok(await page.$eval('#lgrid canvas', (c) => c.width === 256), 'cards have a picture of the grid');
+  await page.click('#lclose');
+
   // SEED: the same word rebuilds the same set
   await page.fill('#seed', 'heron');
   await page.click('#seedgo');

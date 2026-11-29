@@ -2515,6 +2515,19 @@ the history already keeps (hist_undo_entry / hist_redo_entry). A click runs
 gv_undo (or gv_redo) k+1 times inside one page edit. Up to 32 entries, as
 UNDO keeps; settings that UNDO does not cover are not in it either.
 
+W34. Library (PR 72): LIBRARY (top right). Name a set NIGHT, tick DARK and
+    CALM, SAVE TO LIBRARY: a card with a picture of the grid, AMBIENT, the
+    tempo and the date. NEW FROM STYLE in another style, save it as DAY
+    with BRIGHT. SHOW DARK: only NIGHT. Click NIGHT's picture: that set
+    plays (UNDO goes back). DELETE twice takes one out. Reload: still there.
+
+Library (PR 72): library.js keeps [{ id, name, tags, style, bpm, when,
+grid, code }] in localStorage genvolve.library; code is the set as share.js
+packs it (deflated, about 4 KB), grid the on/off picture (8 x 32) drawn on
+a canvas, so the list never loads a set to draw it. The STYLE is the genre
+tag; moods are a fixed list. Opening is gv_load_keep (one UNDO step). A
+full localStorage says so. Scenes (the slots) are inside each set.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

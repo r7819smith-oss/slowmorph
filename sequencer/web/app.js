@@ -3,6 +3,7 @@
 // talks Web MIDI.
 import { loadCore, spareCore, seedOf, P, KIND, TRACKS, STEPS, LANES } from './core.js';
 import { SET_PREFIX, decodeSet, setLink } from './share.js';
+import { MOODS, readLibrary, writeLibrary, entryFor, entryText, drawThumb, matches } from './library.js';
 import { renderTracks, renderSong, renderScene, storedScenes, songBars, writeMidi, writeZip, trackName } from './midifile.js';
 import { Clock } from './clock.js';
 
@@ -1211,6 +1212,77 @@ function buildHistory() {
   if (!nu && !nr) { const d = document.createElement('div'); d.className = 'none'; d.textContent = 'NO CHANGES YET'; h.appendChild(d); }
 }
 
+// ---------------------------------------------------------------- LIBRARY
+const libMoods = new Set(), libWant = new Set();
+function chip(text, on, fn, help) {
+  const b = document.createElement('button');
+  b.className = 'chip' + (on ? ' on' : '');
+  b.textContent = text;
+  if (help) b.dataset.help = help;
+  b.onclick = fn;
+  return b;
+}
+function buildLibrary() {
+  const list = readLibrary();
+  const m = $('lmoods');
+  m.innerHTML = '';
+  for (const t of MOODS) m.appendChild(chip(t, libMoods.has(t), () => { libMoods.has(t) ? libMoods.delete(t) : libMoods.add(t); buildLibrary(); }));
+  const tags = new Set();
+  for (const e of list) { if (e.style) tags.add(e.style); e.tags.forEach((t) => tags.add(t)); }
+  for (const t of [...libWant]) if (!tags.has(t)) libWant.delete(t);
+  const f = $('lfilter');
+  f.innerHTML = '';
+  f.appendChild(chip('ALL', !libWant.size, () => { libWant.clear(); buildLibrary(); }));
+  for (const t of [...tags].sort()) f.appendChild(chip(t, libWant.has(t), () => { libWant.has(t) ? libWant.delete(t) : libWant.add(t); buildLibrary(); }));
+  const shown = list.filter((e) => matches(e, [...libWant])).reverse();
+  setTxt($('lcount'), `${shown.length} OF ${list.length} SET${list.length === 1 ? '' : 'S'}`);
+  const g = $('lgrid');
+  g.innerHTML = '';
+  if (!list.length) { const p = document.createElement('p'); p.className = 'lanehint'; p.textContent = 'NOTHING HERE YET: NAME THE SET, PICK SOME MOODS, SAVE TO LIBRARY.'; g.appendChild(p); }
+  for (const e of shown) {
+    const c = document.createElement('div');
+    c.className = 'libcard';
+    const cv = document.createElement('canvas');
+    cv.width = 256; cv.height = 64;
+    cv.dataset.help = 'Click the picture to open this set (UNDO goes back).';
+    drawThumb(cv, e.grid);
+    const name = document.createElement('b'); name.textContent = e.name;
+    const meta = document.createElement('span'); meta.className = 'lmeta'; meta.textContent = `${e.style} . ${e.bpm} BPM . ${e.when}`;
+    const tg = document.createElement('span'); tg.className = 'lmeta'; tg.textContent = e.tags.join(' ');
+    const btns = document.createElement('span'); btns.className = 'lbtns';
+    const open = document.createElement('button'); open.textContent = 'OPEN'; open.className = 'go'; open.dataset.help = 'Open this set (UNDO goes back to the one playing now).';
+    const del = document.createElement('button'); del.textContent = 'DELETE'; del.dataset.help = 'Take it out of the library (click twice).';
+    const go = async () => {
+      let text;
+      try { text = await entryText(e); } catch (err) { say('THAT SET COULD NOT BE READ'); return; }
+      let okLoad = false;
+      edit(() => { okLoad = core.loadKeep(text); });
+      if (okLoad) { clock.applySync(); say(`OPENED ${e.name} (UNDO GOES BACK)`); } else say('THAT SET COULD NOT BE READ');
+    };
+    open.onclick = go; cv.onclick = go;
+    del.onclick = () => {
+      if (!confirmTwice('libdel' + e.id, `CLICK DELETE AGAIN TO TAKE ${e.name} OUT OF THE LIBRARY`)) return;
+      writeLibrary(readLibrary().filter((x) => x.id !== e.id));
+      say(`${e.name} DELETED`);
+      buildLibrary();
+    };
+    btns.append(open, del);
+    c.append(cv, name, meta, tg, btns);
+    g.appendChild(c);
+  }
+}
+async function saveToLibrary() {
+  const name = ($('lname').value.trim() || `SET ${readLibrary().length + 1}`).toUpperCase().slice(0, 32);
+  const e = await entryFor(core, name, [...libMoods]);
+  const list = readLibrary();
+  list.push(e);
+  try { writeLibrary(list); } catch (err) { say('THE LIBRARY IS FULL: DELETE SOME SETS FIRST'); return; }
+  say(`${name} SAVED IN THE LIBRARY`);
+  $('lname').value = '';
+  libMoods.clear();
+  buildLibrary();
+}
+
 // ---------------------------------------------------------------- PER TRACK outputs
 function buildPorts() {
   const box = $('portlist');
@@ -1425,6 +1497,10 @@ function wire() {
     h.hidden = false;
   };
   document.addEventListener('click', (e) => { if (!$('history').hidden && !$('history').contains(e.target)) $('history').hidden = true; });
+  $('libbtn').onclick = () => { if ($('library').hidden) { buildLibrary(); $('library').hidden = false; } else $('library').hidden = true; };
+  $('lclose').onclick = () => { $('library').hidden = true; };
+  $('lsave').onclick = () => guard('library', () => { saveToLibrary(); });
+  $('lname').onkeydown = (e) => { if (e.key === 'Enter') saveToLibrary(); };
   $('portsbtn').onclick = () => { if ($('ports').hidden) { buildPorts(); $('ports').hidden = false; } else $('ports').hidden = true; };
   $('pclose').onclick = () => { $('ports').hidden = true; };
   $('pallmain').onclick = () => { prefs.trackOut = prefs.trackOut.map(() => ''); savePrefs(); core.panic(); clock.flush(performance.now()); pickTrackOuts(); buildPorts(); say('EVERY TRACK GOES TO MIDI OUT'); };
