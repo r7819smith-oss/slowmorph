@@ -2170,6 +2170,18 @@ C#2). Generated: edit `tools/starterpack/pack.py` (setups) or `sounds.py`
 (sound recipes), run `python3 tools/starterpack/make_pack.py`. Preset names
 are deliberately generic (device + settings + a search word), since they
 change between Live versions.
+Second pass (Roy, 2026-11-29: "clearer what drums and instrument", "match
+its language to both Ableton Live and Genvolve"): each strip now leads with
+the Ableton device and kit in bold (e.g. "Drum Rack: 909 Core Kit"), uses
+Genvolve's own labels (T1-T8, TRACK card, INSTRUMENT, STYLE, NEW PATTERN,
+DRUM MAP GM, the STYLE names as the menu shows them) and Ableton's browser
+words (Library > Drums / Instruments / Samples, Places > Packs, Ch. N).
+Roy has **Live 12 Suite**; the edition switch is gone and the packs named are
+ones installed on his Mac (Chop and Swing, Drum Essentials, Drumdrops
+Recording Hybrid Kit, Electric Keyboards, Glitch and Wash, Grand Piano,
+Inspired by Nature, Instant Haus, KJ Sawka Mad Beatz, Latin Percussion, Voice
+Box). Kit and preset file names inside them could not be read from here, so
+kits are named for the browser search.
 
 ## Testing without hardware
 

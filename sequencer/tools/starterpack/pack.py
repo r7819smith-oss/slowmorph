@@ -7,7 +7,7 @@ from sounds.py). make_pack.py builds the Markdown and the HTML cheat sheet.
 T = lambda role, approach, snd, style="": (role, style, approach, snd)
 
 GENRES = [
- dict(name="Ambient", style="AMBIENT", bpm=72, about="Long notes, slow attacks and lots of space. Let Genvolve's evolution do the moving; keep the sounds patient and soft.", setups=[
+ dict(name="AMBIENT", style="AMBIENT", bpm=72, about="Long notes, slow attacks and lots of space. Let Genvolve's evolution do the moving; keep the sounds patient and soft.", setups=[
   dict(name="Glass and fog", idea="Bright bell tones over a warm, slowly breathing bed.",
    tip="One Reverb on a return (Size 100+, Decay 8 s) fed by everything but the bass. Echo at 3/16 on the bells.", tracks=[
     T("PADS", "Wide held chords: the floor of the piece", "driftpad"),
@@ -53,7 +53,7 @@ GENRES = [
     T("PERC", "Mostly muted: the odd bell on C#2", "percsoft"),
   ]),
  ]),
- dict(name="Drone", style="DRONE", bpm=66, about="Very long notes and slow drift. Pick sounds that move on their own (slow LFOs, drift, grains) so held notes stay alive.", setups=[
+ dict(name="DRONE", style="DRONE", bpm=66, about="Very long notes and slow drift. Pick sounds that move on their own (slow LFOs, drift, grains) so held notes stay alive.", setups=[
   dict(name="Deep hum", idea="Low, dark and warm, almost no rhythm.",
    tip="Saturator (Analog Clip, low drive) on the bass. Auto Filter with a 30-second LFO on the pads.", tracks=[
     T("BASS", "Root drone, the foundation", "subsine"),
@@ -65,7 +65,7 @@ GENRES = [
     T("SYNTH", "Slow sequenced murmur, low in the mix", "pulse"),
     T("PERC", "One deep tom or gong every few bars", "percsoft"),
   ]),
-  dict(name="Drone Lab", idea="Built from Ableton's own drone and nature instruments.",
+  dict(name="Nature drones", idea="Built from Inspired by Nature and Granulator: sounds that move by themselves.",
    tip="Keep the master quiet and let the drones fill it. Utility on the bass with Bass Mono on.", tracks=[
     T("PADS", "Main drone chords", "dronelab"),
     T("BASS", "Root", "dronelab"),
@@ -88,7 +88,7 @@ GENRES = [
     T("PERC", "A timpani-like low tom on A1 now and then", "percsoft"),
   ]),
  ]),
- dict(name="Dub techno", style="DUB TECHNO", bpm=120, about="One chord, a lot of echo and a steady soft kick. The chord stab and its delay are the track. Genvolve's parts here are SUB, CHORD, DRIFT and DRUMS.", setups=[
+ dict(name="DUB TECHNO", style="DUB TECHNO", bpm=120, about="One chord, a lot of echo and a steady soft kick. The chord stab and its delay are the track. Genvolve's parts here are SUB, CHORD, DRIFT and DRUMS.", setups=[
   dict(name="Chord and echo", idea="The classic recipe: stab into a dub delay.",
    tip="On the stab: Echo (feedback 60-70%, 3/16, Noise and Wobble up), then Reverb, then Auto Filter with a slow LFO. Ride the feedback for dub moments.", tracks=[
     T("DRUMS", "Soft four-on-the-floor; low-pass the hats", "k909"),
@@ -134,7 +134,7 @@ GENRES = [
     T("DRUMS", "Second kit: claps and toms only", "k707", "TECHNO"),
   ]),
  ]),
- dict(name="Trip hop", style="TRIP HOP", bpm=80, about="Slow, heavy, dusty beats under dark chords and bells. Let sounds be a little degraded.", setups=[
+ dict(name="TRIP HOP", style="TRIP HOP", bpm=80, about="Slow, heavy, dusty beats under dark chords and bells. Let sounds be a little degraded.", setups=[
   dict(name="Smoky", idea="Dark Rhodes, deep bass, lazy drums.",
    tip="Redux (light downsample) and Vinyl Distortion on the drums. Echo with high feedback on the bells.", tracks=[
     T("DRUMS", "Lazy break-style beat", "kboom"),
@@ -170,7 +170,7 @@ GENRES = [
   ]),
   dict(name="Bristol weight", idea="Huge bass and drums, everything else minimal.",
    tip="Keep the bass mono (Utility, Bass Mono on). A little Saturator on the drums.", tracks=[
-    T("DRUMS", "Hard break", "kbreak"),
+    T("DRUMS", "Hard break", "kbreakslow"),
     T("BASS", "Dub-weight bass", "dubbass"),
     T("STAB", "Dark minor brass stab", "brassstab"),
     T("KEYS", "Sparse organ", "organ"),
@@ -180,7 +180,7 @@ GENRES = [
     T("PADS", "Low strings", "strings"),
   ]),
  ]),
- dict(name="Melodic", style="MELODIC", bpm=100, about="Call-and-answer melodies over chords. Clear, singable sounds; give CALL and ANSWER different colours.", setups=[
+ dict(name="MELODIC", style="MELODIC", bpm=100, about="Call-and-answer melodies over chords. Clear, singable sounds; give CALL and ANSWER different colours.", setups=[
   dict(name="Bright synths", idea="Pop-friendly and clean.",
    tip="Chorus-Ensemble on the keys, Delay 1/8 dotted on the lead.", tracks=[
     T("BASS", "Root bass", "warmbass"),
@@ -215,7 +215,7 @@ GENRES = [
     T("SYNTH", "Quiet riff under it", "pulse"),
   ]),
  ]),
- dict(name="Techno", style="TECHNO", bpm=128, about="Kick, hats, a rolling bass and a stab. Tight, short sounds keep the patterns punchy.", setups=[
+ dict(name="TECHNO", style="TECHNO", bpm=128, about="Kick, hats, a rolling bass and a stab. Tight, short sounds keep the patterns punchy.", setups=[
   dict(name="Warehouse", idea="Peak-time and driving.",
    tip="Sidechain the bass to the kick (Compressor, sidechain from the drum track). Drum Buss on the drums.", tracks=[
     T("DRUMS", "KICK and HATS", "k909"),
@@ -250,13 +250,13 @@ GENRES = [
     T("LEAD", "Rare screaming lead", "anlead"),
   ]),
  ]),
- dict(name="House", style="HOUSE", bpm=124, about="Four-on-the-floor with piano or organ chords and a bouncy bass.", setups=[
+ dict(name="HOUSE", style="HOUSE", bpm=124, about="Four-on-the-floor with piano or organ chords and a bouncy bass.", setups=[
   dict(name="Piano house", idea="Classic big-room piano chords.",
    tip="Glue Compressor on the drums; sidechain the piano lightly to the kick.", tracks=[
     T("BASS", "Bouncy bass", "anabass"),
     T("KEYS", "CHORDS on piano", "piano"),
     T("LEAD", "Hook melody", "softlead"),
-    T("DRUMS", "Kick, clap, open hats", "k909"),
+    T("DRUMS", "Kick, clap, open hats", "khouse"),
     T("STAB", "Organ stabs on the off-beats", "organhouse"),
     T("PADS", "Pad for the breakdown", "driftpad"),
     T("PERC", "Congas and shaker", "perclat"),
@@ -267,7 +267,7 @@ GENRES = [
     T("BASS", "Organ-style bass", "organhouse"),
     T("STAB", "Organ stabs", "organhouse"),
     T("LEAD", "Bright hook", "fmlead"),
-    T("DRUMS", "909 groove", "k909"),
+    T("DRUMS", "909 groove", "khouse"),
     T("KEYS", "Rhodes chords", "rhodes"),
     T("PERC", "Shaker and rim", "perc"),
     T("TEXTURE", "Vocal chops, sparse", "vocalchop"),
@@ -285,13 +285,13 @@ GENRES = [
     T("DRUMS", "Clap and tom layer", "k707"),
   ]),
  ]),
- dict(name="Deep house", style="DEEP HOUSE", bpm=122, about="Warm seventh and ninth chords, a round bass and swung hats. Soft attacks everywhere. Parts: BASS, CHORDS, LEAD, DRUMS.", setups=[
+ dict(name="DEEP HOUSE", style="DEEP HOUSE", bpm=122, about="Warm seventh and ninth chords, a round bass and swung hats. Soft attacks everywhere. Parts: BASS, CHORDS, LEAD, DRUMS.", setups=[
   dict(name="Late night", idea="Rhodes chords and a warm bass.",
    tip="Glue Compressor on the drums, Chorus-Ensemble on the chords.", tracks=[
     T("BASS", "Warm bass", "warmbass"),
     T("KEYS", "CHORDS", "rhodes"),
     T("LEAD", "Sparse lead", "softlead"),
-    T("DRUMS", "Swung hats, soft kick", "k909"),
+    T("DRUMS", "Swung hats, soft kick", "khouse"),
     T("PADS", "Wide pad for the breakdown", "wtpad"),
     T("PERC", "Shaker and conga", "perclat"),
     T("STAB", "Organ stab", "organhouse"),
@@ -321,7 +321,7 @@ GENRES = [
   ]),
  ]),
 
- dict(name="Hip hop", style="HIP HOP", bpm=88, about="Swung boom-bap: heavy kick and snare, jazzy seventh chords, a bass that sits with the kick. Parts: BASS, KEYS, LEAD, DRUMS.", setups=[
+ dict(name="HIP HOP", style="HIP HOP", bpm=88, about="Swung boom-bap: heavy kick and snare, jazzy seventh chords, a bass that sits with the kick. Parts: BASS, KEYS, LEAD, DRUMS.", setups=[
   dict(name="Boom bap", idea="Dusty 90s sampler sound.",
    tip="Redux (8-bit, light downsample) and Vinyl Distortion on the keys; Drum Buss with Boom on the drums.", tracks=[
     T("DRUMS", "Hard kick and snare, swung hats", "kboom"),
@@ -356,7 +356,7 @@ GENRES = [
     T("SYNTH", "Plucked riff, low in the mix", "driftpluck"),
   ]),
  ]),
- dict(name="Lo-fi", style="LO-FI", bpm=80, about="Hip hop's softer cousin: lazy swing, warm jazzy keys, worn-out tape sound. Parts: BASS, KEYS, MELODY, DRUMS.", setups=[
+ dict(name="LO-FI", style="LO-FI", bpm=80, about="Hip hop's softer cousin: lazy swing, warm jazzy keys, worn-out tape sound. Parts: BASS, KEYS, MELODY, DRUMS.", setups=[
   dict(name="Study beats", idea="Rhodes, soft drums and vinyl.",
    tip="Vinyl Distortion and Auto Filter (LP 4 kHz) on a group of all the melodic tracks; Echo with Wobble up.", tracks=[
     T("DRUMS", "Soft swung kit", "kboom"),
@@ -391,7 +391,7 @@ GENRES = [
     T("PERC", "Shaker", "percsoft"),
   ]),
  ]),
- dict(name="Funk", style="FUNK", bpm=104, about="Busy syncopated bass, choppy keys and a tight kit. Short notes matter more than sounds.", setups=[
+ dict(name="FUNK", style="FUNK", bpm=104, about="Busy syncopated bass, choppy keys and a tight kit. Short notes matter more than sounds.", setups=[
   dict(name="Clavinet funk", idea="70s band: clav, bass and horns.",
    tip="Auto Filter in envelope-follower mode on the clav for an auto-wah.", tracks=[
     T("BASS", "Slap-style syncopated bass", "upright"),
@@ -408,7 +408,7 @@ GENRES = [
     T("BASS", "Synth bass", "synthbass80"),
     T("KEYS", "Rhodes chords", "rhodes"),
     T("LEAD", "Synth lead", "anlead"),
-    T("DRUMS", "80s drum machine", "klinn"),
+    T("DRUMS", "80s drum machine", "k80s"),
     T("STAB", "Brass stabs", "brassstab"),
     T("PERC", "Shaker and clap", "perc"),
     T("ARP", "Pluck arp", "anapluck"),
@@ -426,7 +426,7 @@ GENRES = [
     T("PADS", "Strings on the long chords", "strings"),
   ]),
  ]),
- dict(name="Drum and bass", style="DRUM N BASS", bpm=172, about="Fast breaks over a slow sub and long pads. Parts: SUB, PAD, STAB, DRUMS. The bass and pads move at half speed.", setups=[
+ dict(name="DRUM N BASS", style="DRUM N BASS", bpm=172, about="Fast breaks over a slow sub and long pads. Parts: SUB, PAD, STAB, DRUMS. The bass and pads move at half speed.", setups=[
   dict(name="Liquid", idea="Smooth: Rhodes, strings, rolling sub.",
    tip="Glue Compressor on the drums; Reverb on the pads only.", tracks=[
     T("BASS", "SUB rolling under the break", "subsine"),
@@ -461,7 +461,7 @@ GENRES = [
     T("LEAD", "Rare lead, mostly muted", "fmlead"),
   ]),
  ]),
- dict(name="Trance", style="TRANCE", bpm=138, about="Rolling off-beat bass, fast arps and big supersaw chords. Parts: BASS, ARP, LEAD, DRUMS.", setups=[
+ dict(name="TRANCE", style="TRANCE", bpm=138, about="Rolling off-beat bass, fast arps and big supersaw chords. Parts: BASS, ARP, LEAD, DRUMS.", setups=[
   dict(name="Uplifting", idea="Big supersaws and a hands-up lead.",
    tip="Sidechain the pads and bass to the kick; long Reverb on a return for the lead.", tracks=[
     T("BASS", "Off-beat rolling bass", "anabass"),
@@ -496,13 +496,13 @@ GENRES = [
     T("PADS", "Dark pad, breakdowns only", "darkpad"),
   ]),
  ]),
- dict(name="Synthwave", style="SYNTHWAVE", bpm=100, about="80s film synths: pumping eighth-note bass, big gated drums, arps and a soaring lead. Parts: BASS, ARP, LEAD, DRUMS.", setups=[
+ dict(name="SYNTHWAVE", style="SYNTHWAVE", bpm=100, about="80s film synths: pumping eighth-note bass, big gated drums, arps and a soaring lead. Parts: BASS, ARP, LEAD, DRUMS.", setups=[
   dict(name="Night drive", idea="Juno-style pads, eighth bass, gated snare.",
    tip="Chorus-Ensemble on pads and arp; big Reverb with a gate on the snare.", tracks=[
     T("BASS", "Pumping eighth-note bass", "synthbass80"),
     T("ARP", "Sixteenth arp", "anapluck"),
     T("LEAD", "Soaring lead", "anlead"),
-    T("DRUMS", "80s kit", "klinn"),
+    T("DRUMS", "80s kit", "k80s"),
     T("PADS", "Wide chorus pad", "synthwavepad"),
     T("STAB", "Brass stabs", "brassstab"),
     T("PERC", "Claps and tambourine", "perc"),
@@ -513,7 +513,7 @@ GENRES = [
     T("BASS", "Soft bass", "warmbass"),
     T("ARP", "Bell arp", "fmpluck"),
     T("LEAD", "Soft lead", "softlead"),
-    T("DRUMS", "Soft 80s kit", "klinn"),
+    T("DRUMS", "Soft 80s kit", "k80s"),
     T("PADS", "Wide chorus pad", "synthwavepad"),
     T("TEXTURE", "Glints", "glass", "AMBIENT"),
     T("KEYS", "Electric piano", "rhodes"),
@@ -531,7 +531,7 @@ GENRES = [
     T("SYNTH", "Low FM riff", "fmriff"),
   ]),
  ]),
- dict(name="UK garage", style="UK GARAGE", bpm=132, about="Shuffled 2-step drums, organ chords and bouncy bass. Parts: BASS, ORGAN, LEAD, DRUMS.", setups=[
+ dict(name="UK GARAGE", style="UK GARAGE", bpm=132, about="Shuffled 2-step drums, organ chords and bouncy bass. Parts: BASS, ORGAN, LEAD, DRUMS.", setups=[
   dict(name="2-step", idea="Classic: organ, sub and vocal chops.",
    tip="Swing comes from Genvolve; add Ableton groove only if you want it heavier.", tracks=[
     T("BASS", "Bouncy sub", "subsine"),
@@ -566,7 +566,7 @@ GENRES = [
     T("STAB", "Dark Rhodes stabs", "rhodesdark"),
   ]),
  ]),
- dict(name="Reggae", style="REGGAE", bpm=75, about="One-drop drums, heavy bass and off-beat skank chords. Parts: BASS, SKANK, MELODY, DRUMS.", setups=[
+ dict(name="REGGAE", style="REGGAE", bpm=75, about="One-drop drums, heavy bass and off-beat skank chords. Parts: BASS, SKANK, MELODY, DRUMS.", setups=[
   dict(name="Roots", idea="Bass, skank, organ bubble.",
    tip="Keep the bass loud and mono; Spring-style short Reverb on the skank.", tracks=[
     T("BASS", "Heavy round bass", "dubbass"),
