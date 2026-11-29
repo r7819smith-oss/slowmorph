@@ -78,6 +78,20 @@ export class Clock {
   // ableton: when engine tick j (counted from Start) is due.
   tickTime(j) { return this.anchor + (j / TICKS_PER_CLOCK - (this.n - 1)) * this.clockMs(); }
 
+  // How many engine ticks have already run past time t (the page works
+  // ahead): a key played at t belongs that many ticks back.
+  ticksAhead(t) {
+    if (!this.core.playing()) return 0;
+    let a = 0;
+    if (this.mode === 'ableton') {
+      if (this.anchor === null) return 0;
+      a = this.ran - ((t - this.anchor) / this.clockMs() + (this.n - 1)) * TICKS_PER_CLOCK;
+    } else if (this.next !== null) {
+      a = (this.next - t) / (60000 / (Math.max(20, this.core.bpm() || 120) * 96));
+    }
+    return Math.max(0, Math.min(96, Math.round(a)));
+  }
+
   // ableton: run every tick that is due before now + LOOKAHEAD, but no more
   // than AHEAD_CLOCKS past the last clock, so a stopped Ableton cannot run
   // Genvolve on. A tick already late goes out at once.

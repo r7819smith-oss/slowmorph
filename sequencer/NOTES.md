@@ -2342,6 +2342,33 @@ LOOP or STOP; renderScene turns it off and recalls scene k (stopped, so it
 comes in at once). Per-track chains (TRACK > CHAIN) were already in the
 pattern export, since the spare plays the whole pattern from bar 1.
 
+Ableton Link (feature 4 of the browser list): not possible from a web page.
+Link finds its peers with UDP multicast on the local network, and browsers
+give pages no UDP at all (WebRTC and WebTransport cannot reach Link peers).
+It would need a helper app on the Mac (such as Carabiner) bridging Link to a
+WebSocket. Skipped: Ableton's MIDI clock on IAC Bus 2 already keeps Genvolve
+on Ableton's tempo and bars, which is all Link would add here.
+
+W23. MIDI keyboard (PR 61): plug a USB keyboard in, reload, set KEYS to it
+    (it starts at NONE). PLAY: keys sound on the selected track's channel.
+    RECORD, stopped: select T2 step 1, play C D E: steps 1-3 get them, the
+    selection moves on; hold two keys on a POLY track for a chord. RECORD,
+    playing with Ableton: play along, each note lands on the nearest step
+    of the selected track (a drum track: the DRUM MAP note picks the lane;
+    on GM, C1 = kick). UNDO takes notes back. TRANSPOSE: press F, every
+    note moves to F at the next bar line. SET KEY: as KEY on the SONG card.
+    KEYS and its mode are remembered after a reload.
+
+MIDI keyboard (PR 61): a second input port (prefs.keysIn, keysMode). One
+handler per port (onBothIn when KEYS is the clock port too), rewired only
+when a port changes. gv_rec_note(t, note, vel, ahead, chord) writes the
+note: playing, at the step nearest S.tick - 1 - ahead, where
+Clock.ticksAhead(t) says how far the page has worked ahead of the key's
+time; stopped, at the selected step, then the selection moves on. A key
+pressed while another is held joins the last step (POLY) or replaces it.
+gv_key_from_note sets KEY, with MOVE ALL NOTES for TRANSPOSE (KEY CHANGE is
+put back after).
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
