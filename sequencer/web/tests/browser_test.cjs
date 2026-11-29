@@ -360,6 +360,19 @@ const fakeMidi = () => {
   await page.click('#pallmain');
   await page.click('#pclose');
 
+  // HISTORY: click the third change back to undo all three
+  const hist0 = await page.evaluate(() => window.genvolve.core.save());
+  for (const i of [3, 5, 7]) await page.locator('.trow').nth(1).locator('.cell').nth(i).click();
+  await page.click('#histbtn');
+  const items = await page.$$eval('#history button.undo', (b) => b.map((e) => e.textContent));
+  ok(items.length >= 3 && /^1\. GRID/.test(items[0]), `HISTORY lists the changes (${items.slice(0, 3).join(' | ')})`);
+  await page.locator('#history button.undo').nth(2).click();
+  ok(await page.evaluate((b) => window.genvolve.core.save() === b, hist0), 'clicking the third goes back to before all three');
+  ok(await page.$$eval('#history button.redo', (b) => b.length) === 3, 'and they wait as redos');
+  await page.locator('#history button.redo').first().click();
+  await page.mouse.click(5, 300);
+  ok(await page.$eval('#history', (e) => e.hidden), 'a click elsewhere closes it');
+
   // SEED: the same word rebuilds the same set
   await page.fill('#seed', 'heron');
   await page.click('#seedgo');

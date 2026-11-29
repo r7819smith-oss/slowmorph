@@ -2505,6 +2505,16 @@ OUT) and clock / Start / Stop to every port in use; the table is rebuilt
 when a port changes and every frame while any track has its own port (a
 channel may change). One port for everything costs nothing extra.
 
+W33. Undo history (PR 71): make a few changes (click grid steps, MUTATE,
+    GROOVE). The small triangle right of REDO opens HISTORY: the changes,
+    newest first. Click the third: the pattern is as it was before all
+    three, and they wait above NOW as redos; click one to bring them back.
+
+Undo history (PR 71): gv_undo_label(k) / gv_redo_label(k) read the labels
+the history already keeps (hist_undo_entry / hist_redo_entry). A click runs
+gv_undo (or gv_redo) k+1 times inside one page edit. Up to 32 entries, as
+UNDO keeps; settings that UNDO does not cover are not in it either.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

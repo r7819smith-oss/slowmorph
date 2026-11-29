@@ -40,6 +40,8 @@
   <span class="sep"></span>
   <button id="undo" data-help="Undo the last pattern change (Cmd/Ctrl+Z). Up to 32 steps back.">UNDO</button>
   <button id="redo" data-help="Redo what UNDO took back (Cmd/Ctrl+Shift+Z).">REDO</button>
+  <button id="histbtn" class="mini" data-help="HISTORY: the last changes, newest first. Click one to go back to just before it (or forward again).">&#9662;</button>
+  <div id="history" class="histpanel" hidden></div>
   <span class="sep"></span>
   <button id="openfile" data-help="Open a pattern file (.pat), from the handheld too.">OPEN</button>
   <button id="savefile" data-help="Save the pattern as a .pat file, which the handheld can open too.">SAVE</button>
@@ -200,6 +202,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>History:</b> the triangle right of REDO lists the last changes; click one to go back to just before it.</li>
     <li><b>Per-track ports:</b> PER TRACK sends any track to its own MIDI port (the FM1 or the Digitone on USB) while the rest go to MIDI OUT.</li>
     <li><b>Groove (LIVE tab):</b> MPC swing, LAID BACK, PUSHED, HUMAN, DRUNK or ACCENTS written into a track's timing and velocities; FLAT puts the timing straight again.</li>
     <li><b>Call and response (LIVE tab):</b> one track answers another: the call's phrase comes back later, in its gaps, as an echo, a third up or down, upside down or an octave up.</li>

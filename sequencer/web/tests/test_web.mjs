@@ -755,5 +755,15 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(x.gv_drum_vel(3, 0, 0) === d0 + 9 && x.gv_drum_vel(3, 0, 1) === d1 - 7, `drum track: velocity feel at 50% (${d0}->${x.gv_drum_vel(3, 0, 0)}, ${d1}->${x.gv_drum_vel(3, 0, 1)})`);
 }
 
+// HISTORY labels
+{
+  const core = await loadCore(wasm), x = core.x;
+  const ed = (fn) => { x.gv_edit_begin(); fn(); x.gv_edit_end(0, 0); };
+  ed(() => x.gv_toggle(1, 3)); ed(() => x.gv_mutate(0, 30)); ed(() => x.gv_groove(2, 8, 100));
+  ok(x.gv_undo_count() === 3 && core.str(x.gv_undo_label(0)).startsWith('GROOVE') && core.str(x.gv_undo_label(2)) === 'GRID T2', `undo labels newest first (${[0, 1, 2].map((k) => core.str(x.gv_undo_label(k)))})`);
+  x.gv_undo();
+  ok(x.gv_redo_count() === 1 && core.str(x.gv_redo_label(0)).startsWith('GROOVE'), 'redo label');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
