@@ -16,6 +16,7 @@ void hist_capture(const Seq *s, HistSnap *out) {
         o->len = tr->len;
         o->chord = tr->chord;
         o->poly = tr->poly;
+        memcpy(o->cc_val, tr->cc_val, sizeof o->cc_val);
     }
 }
 
@@ -35,6 +36,7 @@ void hist_restore(Seq *s, const HistSnap *snap) {
         tr->drum_step_lock = o->drum_step_lock;
         tr->len = o->len < 1 ? 1 : o->len > SEQ_STEPS ? SEQ_STEPS : o->len;
         tr->chord = o->chord;
+        memcpy(tr->cc_val, o->cc_val, sizeof tr->cc_val);
         if (tr->poly != o->poly) seq_track_poly(s, t, o->poly);   /* lets the sounding notes go */
     }
 }

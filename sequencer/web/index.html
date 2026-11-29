@@ -54,6 +54,15 @@
     <h2><span id="rolltitle">PIANO ROLL</span>
       <span class="rollbtns"><button id="rollup" data-help="Show higher notes.">&#9650; HIGHER</button><button id="rolldown" data-help="Show lower notes.">&#9660; LOWER</button><button id="rollfit" data-help="Centre the roll on the track's notes.">FIT</button></span></h2>
     <div id="rollgrid" class="grid fold-body"></div>
+    <div id="rolllane" class="lane fold-body">
+      <div class="lanehead"><select id="lanesel" data-help="The lane under the piano roll: each step's VELOCITY or CHANCE (%), or a CC LANE that sends a MIDI CC as each step starts (to map in Ableton like a knob).">
+          <option value="vel">VELOCITY</option><option value="prob">CHANCE</option><option value="cc">CC LANE</option></select>
+        <span id="ccwrap"><label data-help="The CC number the lane sends (74 is often filter cutoff; in Ableton, MIDI Map mode: click a knob, then tick SEND and play).">CC <input type="number" id="ccnum" min="0" max="127" value="74"></label>
+          <label data-help="Send the CC lane on the track's channel. Steps with no bar keep the last value."><input type="checkbox" id="ccon"> SEND</label>
+          <button id="ccclear" data-help="Take every value off the CC lane.">CLEAR</button></span>
+        <span id="lanehint" class="lanehint"></span></div>
+      <div id="lanegrid" class="lanegrid" data-help="Drag up and down across the steps to draw the values. CC LANE: right-click (or Alt-click) a step to take its value off."></div>
+    </div>
   </section>
   <section id="drums" class="drums" hidden>
     <h2><span id="drumstitle">DRUMS</span></h2>
@@ -145,6 +154,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Lanes under the piano roll:</b> VELOCITY and CHANCE: drag across the notes to draw them. CC LANE: a MIDI CC (74 at first) sent as each step starts, to map onto any knob in Ableton (Cmd+M); tick SEND, drag to draw, right-click takes a value off.</li>
     <li><b>Variation (LIVE tab):</b> MUTATE changes the selected track (or all) a little, once, by the %; UNDO takes it back. AUTO FILL plays a fill on the last bar of every 2, 4, 8 or 16 bars. A/B keeps two versions of the whole set: B starts as a copy, flip between them while it plays.</li>
     <li><b>A MIDI keyboard:</b> choose it at KEYS (top). PLAY sounds on the selected track. RECORD writes what you play into the selected track: while playing, on the nearest step; stopped, step by step from the selected step (hold keys for a chord on a POLY track; on a drum track the DRUM MAP note picks the lane). TRANSPOSE moves every note into the key you press, at the next bar line. SET KEY sets KEY. UNDO takes notes back.</li>
     <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. WHAT: WHOLE SONG writes the arrangement as one long clip per track (or EXPORT SONG on the ARRANGE tab); EACH SCENE AS CLIPS writes a clip per track per stored scene for Session view. The panel has the steps.</li>

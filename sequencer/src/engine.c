@@ -83,6 +83,9 @@ void seq_init(Seq *s, SeqSend send, void *ctx) {
         tr->drum_busy = 50;
         tr->rate = SEQ_RATE_16;
         tr->harm_mode = HARM_MOVE;   /* follows HARMONY once one is chosen (it starts OFF) */
+        tr->cc_num = 74;             /* CC LANE: off, on the usual filter cutoff CC */
+        memset(tr->cc_val, SEQ_CC_NONE, sizeof tr->cc_val);
+        tr->cc_last = SEQ_CC_NONE;
         for (int l = 0; l < SEQ_LANES; l++)
             for (int i = 0; i < SEQ_STEPS; i++) tr->drum.prob[l][i] = tr->drum_anchor.prob[l][i] = 100;
         for (int k = 0; k < SEQ_SLOTS; k++) tr->slot[k].drum = tr->drum;
@@ -470,6 +473,11 @@ void seq_tick(Seq *s) {
         uint32_t gstep = rel / (uint32_t)tps;
         int phase = (int)(rel % (uint32_t)tps);
         int swing = tps == 12 || tps == 24 || tps == 48 ? s->swing * tps / 24 : 0;
+        if (tr->cc_on && phase == 0) {   /* CC LANE: on the step's grid time */
+            int ci = (int)(gstep % tr->len);
+            uint8_t v = tr->cc_val[ci];
+            if (v <= 127 && (v != tr->cc_last || ci == 0)) { emit3(s, 0xB0 | tr->channel, tr->cc_num & 127, v); tr->cc_last = v; }
+        }
         for (int ahead = 0; ahead < 2; ahead++) {
             uint32_t g = gstep + (uint32_t)ahead;
             int idx = (int)(g % tr->len);
@@ -1077,6 +1085,15 @@ void seq_save(const Seq *s, FILE *f) {
         if (tr->poly) fprintf(f, "vo %d %d\n", t, tr->poly);   /* VOICES POLY; older versions skip it */
         if (tr->harm_mode != HARM_MOVE) fprintf(f, "hf %d %d\n", t, tr->harm_mode);       /* FOLLOW HARMONY; older versions skip it */
         if (tr->rate != SEQ_RATE_16) fprintf(f, "rt %d %d\n", t, tr->rate);              /* STEP RATE; older versions skip it */
+        {   /* CC LANE: "ccl T ON CC" and "ccv T v1 .. v32" (-1 = none); older versions skip them */
+            int any = tr->cc_on;
+            for (int i = 0; i < SEQ_STEPS; i++) any |= tr->cc_val[i] <= 127;
+            if (any) {
+                fprintf(f, "ccl %d %d %d\nccv %d", t, tr->cc_on, tr->cc_num, t);
+                for (int i = 0; i < SEQ_STEPS; i++) fprintf(f, " %d", tr->cc_val[i] <= 127 ? tr->cc_val[i] : -1);
+                fprintf(f, "\n");
+            }
+        }
         for (int l = 0; l < SEQ_LANES; l++)                                               /* Euclidean drum lanes; older versions skip it */
             if (tr->euc_hits[l]) fprintf(f, "eu %d %d %d %d\n", t, l, tr->euc_hits[l], tr->euc_rot[l]);
         if (tr->locked) fprintf(f, "tl %d 1\n", t);                                     /* track lock; older versions skip it */
@@ -1221,6 +1238,21 @@ int seq_load(Seq *s, FILE *f) {
         else if (sscanf(line, "harm %d %d", &a, &b) == 2) {
             s->harm = a < 0 || a >= HP_COUNT ? 0 : a;
             s->harm_bars = b <= 1 ? 1 : b <= 2 ? 2 : b <= 4 ? 4 : 8;
+        }
+        else if (sscanf(line, "ccl %d %d %d", &a, &b, &c) == 3) {
+            if (a >= 0 && a < SEQ_TRACKS) { s->track[a].cc_on = b != 0; s->track[a].cc_num = (uint8_t)clampi(c, 0, 127); }
+        }
+        else if (strncmp(line, "ccv ", 4) == 0) {
+            char *ce;
+            long tt = strtol(line + 4, &ce, 10);
+            if (ce != line + 4 && tt >= 0 && tt < SEQ_TRACKS)
+                for (int i = 0; i < SEQ_STEPS; i++) {
+                    char *p2;
+                    long v = strtol(ce, &p2, 10);
+                    if (p2 == ce) break;
+                    ce = p2;
+                    s->track[tt].cc_val[i] = v >= 0 && v <= 127 ? (uint8_t)v : SEQ_CC_NONE;
+                }
         }
         else if (sscanf(line, "hf %d %d", &a, &b) == 2) {
             if (a >= 0 && a < SEQ_TRACKS) s->track[a].harm_mode = (uint8_t)(b < 0 || b >= HARM_COUNT ? 0 : b);

@@ -220,3 +220,18 @@ nav #out, nav #in { max-width: 140px; }
 .ab { min-width: 30px; }
 .ab.cur { background: #1f3a24; border-color: var(--play); color: var(--play); }
 .ab.empty { opacity: .6; }
+
+/* lanes under the piano roll */
+.lane { margin-top: 4px; }
+.lanehead { display: flex; gap: 8px; align-items: center; font-size: 11px; margin-bottom: 2px; }
+.lanehead input[type=number] { width: 48px; }
+.lanehint { color: var(--dim); }
+.lanegrid { display: grid; grid-template-columns: 230px repeat(32, minmax(18px, 1fr)); gap: 1px; height: 54px; touch-action: none; user-select: none; cursor: ns-resize; }
+.lanegrid .lk { font-size: 10px; color: var(--dim); display: flex; align-items: flex-end; padding: 0 6px 2px; background: #15161f; border-radius: 2px; }
+.lanegrid .lc { position: relative; background: #1b1d28; border-radius: 2px; }
+.lanegrid .lc.beat { background: #212433; }
+.lanegrid .lc.out { background: #111218; }
+.lanegrid .lc b { position: absolute; left: 2px; right: 2px; bottom: 0; background: var(--on); border-radius: 2px 2px 0 0; }
+.lanegrid .lc.cc b { background: #4fc3f7; }
+.lanegrid .lc.ph { outline: 1px solid var(--play); }
+.editor #rolllane { position: sticky; bottom: -10px; background: #14151e; z-index: 2; padding: 2px 0 10px; }

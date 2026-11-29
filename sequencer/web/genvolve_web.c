@@ -358,6 +358,35 @@ EXPORT void gv_roll_click(int t, int i, int note) {
     else if (!S.playing) seq_audition(&S, S.track[t].channel, note, st->vel);
 }
 
+/* ---- lanes under the piano roll: VELOCITY, CHANCE, CC ---- */
+EXPORT int gv_step_prob(int t, int i) { return S.track[t].step[i].prob; }
+EXPORT void gv_set_step_vel(int t, int i, int v) {
+    if (t < 0 || t >= SEQ_TRACKS || i < 0 || i >= SEQ_STEPS) return;
+    U.track = t; remember("VELOCITY");
+    S.track[t].step[i].vel = (uint8_t)clampi(v, 1, 127);
+}
+EXPORT void gv_set_step_prob(int t, int i, int v) {
+    if (t < 0 || t >= SEQ_TRACKS || i < 0 || i >= SEQ_STEPS) return;
+    U.track = t; remember("CHANCE");
+    S.track[t].step[i].prob = (uint8_t)clampi(v, 0, 100);
+}
+EXPORT int gv_cc_on(int t) { return S.track[t].cc_on; }
+EXPORT int gv_cc_num(int t) { return S.track[t].cc_num; }
+EXPORT int gv_cc_val(int t, int i) { int v = S.track[t].cc_val[i]; return v <= 127 ? v : -1; }
+EXPORT void gv_set_cc(int t, int on, int num) {
+    if (t < 0 || t >= SEQ_TRACKS) return;
+    snprintf(U.what, sizeof U.what, "CC LANE");
+    S.track[t].cc_on = on != 0;
+    S.track[t].cc_num = (uint8_t)clampi(num, 0, 127);
+    S.track[t].cc_last = SEQ_CC_NONE;
+}
+EXPORT void gv_set_cc_val(int t, int i, int v) {
+    if (t < 0 || t >= SEQ_TRACKS || i < 0 || i >= SEQ_STEPS) return;
+    U.track = t; remember("CC LANE");
+    S.track[t].cc_val[i] = v < 0 ? SEQ_CC_NONE : (uint8_t)clampi(v, 0, 127);
+    S.track[t].cc_last = SEQ_CC_NONE;
+}
+
 /* ---- variation (LIVE tab) ----
  * MUTATE: one pass of evolution at `amount` % on track t (or every track,
  * t < 0), with the track's EVOLVE kinds (pitch, rhythm and velocity if none

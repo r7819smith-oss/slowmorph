@@ -2386,6 +2386,25 @@ handheld loads and plays it; it has no page for it yet). A/B keeps two
 whole-set texts in localStorage genvolve.ab and flips with gv_load_keep,
 which is gv_load without clearing UNDO (the flip is one undo step).
 
+W25. Lanes under the piano roll (PR 63): select a note track. Under the
+    roll, VELOCITY: drag across the notes, low to the right: they get
+    softer. CHANCE: drag a few down to 50: they play every other pass or
+    so. CC LANE: CC 74, tick SEND, draw a slope over 16 steps. In Ableton
+    put Auto Filter on the track, Cmd+M, click Frequency, play, Cmd+M: the
+    filter follows the lane each pass. UNDO takes drawn values back. Save,
+    reload: the CC lane is still there.
+
+Lanes (PR 63): VELOCITY and CHANCE set SeqStep.vel / prob of steps that are
+on (gv_set_step_vel / gv_set_step_prob). The CC LANE is new in the shared
+engine: SeqTrack.cc_on / cc_num / cc_val[32] (SEQ_CC_NONE = no value). As
+each step starts (phase 0 of its grid time, swing and offsets ignored) it
+sends the step's value on the track's channel when it differs from the last
+sent, and always on step 1, so a receiver that missed one catches up every
+pass. Muted and resting tracks send nothing. Saved as "ccl T ON CC" and
+"ccv T v1 .. v32" (-1 = none); older versions skip both. The values are in
+the undo history (HistTrack.cc_val); ON and the CC number are settings,
+like the channel. The handheld plays a CC lane but has no page for it yet.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

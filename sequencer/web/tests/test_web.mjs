@@ -610,5 +610,31 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(core.save() === a, 'UNDO flips back');
 }
 
+// lanes under the piano roll: VELOCITY, CHANCE, CC LANE (sent, saved, undone)
+{
+  const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  x.gv_toggle(1, 0);
+  x.gv_edit_begin(); x.gv_set_step_vel(1, 0, 33); x.gv_set_step_prob(1, 0, 40); x.gv_edit_end(0, 1);
+  ok(x.gv_step_vel(1, 0) === 33 && x.gv_step_prob(1, 0) === 40, 'VELOCITY and CHANCE lanes set a step');
+  x.gv_edit_begin();
+  x.gv_set_cc(1, 1, 21);
+  for (let i = 0; i < 16; i++) x.gv_set_cc_val(1, i, i < 8 ? 10 : 100);
+  x.gv_edit_end(0, 2);
+  ok(x.gv_cc_on(1) && x.gv_cc_num(1) === 21 && x.gv_cc_val(1, 3) === 10 && x.gv_cc_val(1, 20) === -1, 'CC LANE on CC 21');
+  const { byCh } = renderBars(core, spare, 2);
+  const ccs = (byCh.get(x.gv_channel(1)) || []).filter((e) => (e.m[0] & 0xF0) === 0xB0 && e.m[1] === 21);
+  ok(ccs.length >= 3 && ccs[0].t === 0 && ccs[0].m[2] === 10 && ccs.some((e) => e.t === 8 * 24 && e.m[2] === 100), `sent on the step lines when the value changes (${ccs.map((e) => e.t + ':' + e.m[2]).join(' ')})`);
+  ok(ccs.filter((e) => e.t > 0 && e.t < 8 * 24).length === 0, 'not again while the value stays');
+  const saved = core.save();
+  ok(/^ccl 1 1 21$/m.test(saved) && /^ccv 1 10 10 10 10 10 10 10 10 100 /m.test(saved), 'saved as ccl / ccv lines');
+  const c2 = await loadCore(wasm);
+  c2.load(saved);
+  ok(c2.x.gv_cc_on(1) && c2.x.gv_cc_num(1) === 21 && c2.x.gv_cc_val(1, 9) === 100 && c2.x.gv_cc_val(1, 31) === -1, 'and loads back');
+  x.gv_undo();
+  ok(x.gv_cc_val(1, 3) === -1, 'UNDO takes the CC values back');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
