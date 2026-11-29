@@ -241,3 +241,11 @@ nav #out, nav #in { max-width: 140px; }
 .seedbox { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 11px; }
 .seedbox input { width: 120px; }
 .hright { margin-left: auto; display: flex; gap: 6px; }
+.mini { padding: 3px 5px; }
+nav { position: relative; }
+.histpanel { position: absolute; z-index: 30; top: 100%; min-width: 240px; max-height: 60vh; overflow: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px; box-shadow: 0 6px 20px #0008; font-size: 11px; }
+.histpanel button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 6px; border-radius: 3px; cursor: pointer; }
+.histpanel button:hover { background: #262a3a; }
+.histpanel .redo { color: var(--dim); }
+.histpanel .now { color: var(--play); padding: 3px 6px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); margin: 2px 0; }
+.histpanel .none { color: var(--dim); padding: 3px 6px; }

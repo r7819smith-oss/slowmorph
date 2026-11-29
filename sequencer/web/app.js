@@ -1192,6 +1192,25 @@ function download() {
   say('SAVED genvolve.pat: RENAME IT seq4h.pat FOR THE HANDHELD');
 }
 
+// ---------------------------------------------------------------- HISTORY
+function buildHistory() {
+  const x = core.x, h = $('history');
+  h.innerHTML = '';
+  const nr = x.gv_redo_count(), nu = x.gv_undo_count();
+  const item = (cls, text, help, fn) => {
+    const b = document.createElement('button');
+    b.className = cls; b.textContent = text; b.dataset.help = help;
+    b.onclick = (e) => { e.stopPropagation(); fn(); buildHistory(); };
+    h.appendChild(b);
+  };
+  for (let k = nr - 1; k >= 0; k--) item('redo', `${k + 1}. ${core.str(x.gv_redo_label(k)) || 'CHANGE'} (UNDONE)`, 'Click to do it again (and everything undone before it).', () => edit(() => { for (let i = 0; i <= k; i++) x.gv_redo(); }));
+  const now = document.createElement('div');
+  now.className = 'now'; now.textContent = 'NOW';
+  h.appendChild(now);
+  for (let k = 0; k < nu; k++) item('undo', `${k + 1}. ${core.str(x.gv_undo_label(k)) || 'CHANGE'}`, 'Click to go back to just before this change (UNDO this many times). REDO brings them back.', () => edit(() => { for (let i = 0; i <= k; i++) x.gv_undo(); }));
+  if (!nu && !nr) { const d = document.createElement('div'); d.className = 'none'; d.textContent = 'NO CHANGES YET'; h.appendChild(d); }
+}
+
 // ---------------------------------------------------------------- PER TRACK outputs
 function buildPorts() {
   const box = $('portlist');
@@ -1396,6 +1415,16 @@ function wire() {
   };
   $('helpbtn').onclick = () => { $('help').hidden = !$('help').hidden; };
   $('helpclose').onclick = () => { $('help').hidden = true; };
+  $('histbtn').onclick = (e) => {
+    e.stopPropagation();
+    const h = $('history');
+    if (!h.hidden) { h.hidden = true; return; }
+    buildHistory();
+    const b = $('histbtn').getBoundingClientRect(), nav = $('histbtn').parentElement.getBoundingClientRect();
+    h.style.left = Math.max(0, Math.min(b.left - nav.left, nav.width - 260)) + 'px';
+    h.hidden = false;
+  };
+  document.addEventListener('click', (e) => { if (!$('history').hidden && !$('history').contains(e.target)) $('history').hidden = true; });
   $('portsbtn').onclick = () => { if ($('ports').hidden) { buildPorts(); $('ports').hidden = false; } else $('ports').hidden = true; };
   $('pclose').onclick = () => { $('ports').hidden = true; };
   $('pallmain').onclick = () => { prefs.trackOut = prefs.trackOut.map(() => ''); savePrefs(); core.panic(); clock.flush(performance.now()); pickTrackOuts(); buildPorts(); say('EVERY TRACK GOES TO MIDI OUT'); };

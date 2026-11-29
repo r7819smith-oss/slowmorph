@@ -231,6 +231,9 @@ EXPORT int gv_redo(void) {
 }
 EXPORT int gv_undo_count(void) { return H.nundo; }
 EXPORT int gv_redo_count(void) { return H.nredo; }
+/* HISTORY panel: the label of undo entry k (0 = the next undo) and redo entry k. */
+EXPORT const char *gv_undo_label(int k) { const HistSnap *e = hist_undo_entry(&H, k); return e ? e->what : ""; }
+EXPORT const char *gv_redo_label(int k) { const HistSnap *e = hist_redo_entry(&H, k); return e ? e->what : ""; }
 
 /* ---- grid edits ---- */
 EXPORT void gv_toggle(int t, int i) { U.track = t; remember("GRID"); seq_step_toggle(&S, t, i); }
