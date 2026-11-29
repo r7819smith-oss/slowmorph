@@ -2405,6 +2405,22 @@ pass. Muted and resting tracks send nothing. Saved as "ccl T ON CC" and
 the undo history (HistTrack.cc_val); ON and the CC number are settings,
 like the channel. The handheld plays a CC lane but has no page for it yet.
 
+W26. Shareable sets (PR 64): SHARE (top bar), COPY LINK, paste the link into
+    a note or message. Open it on another Mac (or a private Chrome window):
+    the page opens with that exact set (tracks, song, scenes, arrangement,
+    LFOs, CC lanes), and says the visitor's own set is kept for ?restore.
+    With the page already open, pasting a link into its address bar loads
+    the set as one UNDO step. SAVE AS .PAT FILE: rename it seq4h.pat, copy
+    it to the handheld's genvolve folder: the handheld opens the same set.
+
+Shareable sets (PR 64): share.js puts the .pat text, deflated
+(CompressionStream deflate-raw) and base64url, after #set=z in the page's
+address (#set=p for plain text where there is no CompressionStream). The
+hash never reaches a server, and the page takes it off the address once
+read, so a reload does not load it again. A set is the handheld's own
+format, so one file or link works on both; browser-only things (ports, KEYS,
+folding, A/B) are not in it.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

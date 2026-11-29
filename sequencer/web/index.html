@@ -39,6 +39,7 @@
   <button id="openfile" data-help="Open a pattern file (.pat), from the handheld too.">OPEN</button>
   <button id="savefile" data-help="Save the pattern as a .pat file, which the handheld can open too.">SAVE</button>
   <input type="file" id="fileinput" accept=".pat,.txt,text/plain" hidden>
+  <button id="sharebtn" data-help="Share the whole set (every track, the song, scenes, arrangement and LFOs) as a link, or as a .pat file for the handheld.">SHARE</button>
   <button id="exportbtn" data-help="Export bars of the pattern as MIDI files, exact to the bar, to drag into Ableton clips.">EXPORT MIDI</button>
   <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
   <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">HELP</button>
@@ -100,6 +101,13 @@
   <section id="inspector" class="inspector"></section>
 </main>
 
+<section id="share" class="help xport" hidden>
+  <button id="sclose" class="close" data-help="Close this panel.">CLOSE</button>
+  <h2>SHARE THIS SET</h2>
+  <p>The link holds the whole set: every track, the song settings, the drum map, scenes, the arrangement and the LFOs. Anyone who opens it in Chrome gets the set as it is now (their own set is kept: the page tells them how to get it back). Nothing is uploaded: the set is in the link itself.</p>
+  <p class="xrow"><input id="sharelink" readonly data-help="The link. COPY LINK puts it on the clipboard."><button id="sharecopy" class="go" data-help="Copy the link, to paste into a message or a note.">COPY LINK</button></p>
+  <p class="xrow"><button id="sharepat" data-help="The same set as a file. On the handheld: rename it seq4h.pat and copy it into the genvolve folder. In the browser: OPEN.">SAVE AS .PAT FILE</button> <span id="sharesize" class="lanehint"></span></p>
+</section>
 <section id="export" class="help xport" hidden>
   <button id="xclose" class="close" data-help="Close this panel.">CLOSE</button>
   <h2>EXPORT MIDI FOR ABLETON</h2>
@@ -154,6 +162,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Share:</b> SHARE makes a link that holds the whole set, to send to anyone (or yourself on another Mac); opening it keeps their own set for ?restore. SAVE AS .PAT gives the same set as a file for the handheld.</li>
     <li><b>Lanes under the piano roll:</b> VELOCITY and CHANCE: drag across the notes to draw them. CC LANE: a MIDI CC (74 at first) sent as each step starts, to map onto any knob in Ableton (Cmd+M); tick SEND, drag to draw, right-click takes a value off.</li>
     <li><b>Variation (LIVE tab):</b> MUTATE changes the selected track (or all) a little, once, by the %; UNDO takes it back. AUTO FILL plays a fill on the last bar of every 2, 4, 8 or 16 bars. A/B keeps two versions of the whole set: B starts as a copy, flip between them while it plays.</li>
     <li><b>A MIDI keyboard:</b> choose it at KEYS (top). PLAY sounds on the selected track. RECORD writes what you play into the selected track: while playing, on the nearest step; stopped, step by step from the selected step (hold keys for a chord on a POLY track; on a drum track the DRUM MAP note picks the lane). TRANSPOSE moves every note into the key you press, at the next bar line. SET KEY sets KEY. UNDO takes notes back.</li>

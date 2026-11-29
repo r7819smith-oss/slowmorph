@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadCore, P, PARAMS, KIND, TRACKS } from '../core.js';
 import { Clock } from '../clock.js';
+import { encodeSet, decodeSet, setLink } from '../share.js';
 import { renderBars, renderTracks, renderSong, renderScene, storedScenes, writeMidi, writeZip, channelNames } from '../midifile.js';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -634,6 +635,22 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(c2.x.gv_cc_on(1) && c2.x.gv_cc_num(1) === 21 && c2.x.gv_cc_val(1, 9) === 100 && c2.x.gv_cc_val(1, 31) === -1, 'and loads back');
   x.gv_undo();
   ok(x.gv_cc_val(1, 3) === -1, 'UNDO takes the CC values back');
+}
+
+// shareable sets: the whole .pat text in a link, back exactly
+{
+  const core = await loadCore(wasm), x = core.x;
+  x.gv_scene_store(0); x.gv_arr_insert(0); x.gv_set_auto_fill(4, 1);
+  const text = core.save();
+  const link = await setLink(text, 'https://example.org/genvolve/?x#old');
+  ok(link.startsWith('https://example.org/genvolve/?x#set=z') && link.length < text.length, `link is short (${link.length} for ${text.length} characters)`);
+  const back = await decodeSet(link.split('#set=')[1]);
+  ok(back === text, 'the link gives the same set back');
+  const c2 = await loadCore(wasm);
+  ok(c2.load(back) && c2.save() === text, 'and it loads as the same set');
+  let bad = false;
+  try { await decodeSet((await encodeSet('hello')).slice(0, 5)); } catch (e) { bad = true; }
+  ok(bad, 'a cut-off or foreign link is refused');
 }
 
 console.log(`${passes} passed, ${fails} failed`);
