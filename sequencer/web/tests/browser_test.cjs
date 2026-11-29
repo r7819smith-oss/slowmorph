@@ -175,6 +175,35 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.save()) === before, 'pattern kept across a reload');
   ok(await page.$eval('#clockmode', (s) => s.value) === 'ableton', 'clock choice kept');
 
+  // one screen: on a laptop-sized window the page does not scroll; the
+  // piano roll and the cards fold away, the other takes the room, and the
+  // choice is kept
+  await page.setViewportSize({ width: 1280, height: 760 });
+  await page.keyboard.press('2');
+  await page.waitForTimeout(200);
+  const fits = await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth);
+  ok(fits, 'whole page fits a 1280x760 window');
+  const edH = () => page.$eval('#editor', (e) => e.getBoundingClientRect().height);
+  const cardsH = () => page.$eval('#inspector', (e) => e.getBoundingClientRect().height);
+  const ed0 = await edH(), cards0 = await cardsH();
+  await page.click('#roll .fold');
+  ok((await edH()) < 50 && (await cardsH()) > cards0 + 50, `piano roll folds away and the cards grow (${ed0} -> ${await edH()}, ${cards0} -> ${await cardsH()})`);
+  await page.keyboard.press('e');
+  ok(Math.abs((await edH()) - ed0) < 2, 'key E brings it back');
+  await page.keyboard.press('c');
+  ok(await page.$eval('#inspector', (e) => getComputedStyle(e).display === 'none') && (await edH()) > ed0 + 50, 'key C folds the cards and the roll grows');
+  await page.reload();
+  await page.waitForFunction(() => window.genvolve);
+  ok(await page.evaluate(() => document.body.classList.contains('folded-cards')), 'folding kept across a reload');
+  await page.keyboard.press('c');
+  // drag the bar between them
+  const bar = await page.$eval('#cardsbar', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + 400, y: r.top + r.height / 2 }; });
+  const h0 = await cardsH();
+  await page.mouse.move(bar.x, bar.y); await page.mouse.down(); await page.mouse.move(bar.x, bar.y - 80, { steps: 4 }); await page.mouse.up();
+  ok(Math.abs((await cardsH()) - (h0 + 80)) < 6, `dragging the bar makes the cards taller (${h0} -> ${await cardsH()})`);
+  await page.dblclick('#cardsbar');
+  ok(Math.abs((await cardsH()) - h0) < 6, 'double-click: the usual split again');
+
   ok(/^BUILD \d\d \w{3} \d{4} \d\d:\d\d \w+$|^BUILD LOCAL$/.test(await page.$eval('#build', (e) => e.textContent)), 'build stamp in the header');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
   await browser.close();
