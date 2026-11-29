@@ -671,6 +671,16 @@ On a desktop, the `pad` defaults use SDL's names (A = the bottom face button)
 with the triggers as L2/R2; keyboard defaults are listed in the Controls
 tables, plus E/R/U/K for page/roll/undo/lock.
 
+## In the browser, for Ableton
+
+The same sequencer runs in Chrome or Edge and plays into Ableton (or any
+app) through the Mac's IAC Driver: <https://r7819smith-oss.github.io/slowmorph/genvolve/>.
+Ableton is the clock by default (Genvolve follows its tempo, Start, Stop and
+song position); Genvolve can be the clock instead. It is controlled with
+the mouse and keyboard: menus, number boxes and faders. Setup steps are on
+the page (SETUP + HELP) and in [NOTES.md](NOTES.md). Build it yourself with
+`sh web/build.sh` (needs clang and wasi-libc) and serve `web/dist/`.
+
 ## Build and run on a desktop Linux machine
 
 ```sh

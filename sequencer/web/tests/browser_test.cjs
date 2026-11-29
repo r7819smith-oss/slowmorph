@@ -1,0 +1,118 @@
+// End-to-end test in headless Chromium with a fake Web MIDI (IAC Bus 1 out,
+// IAC Bus 2 in): serves web/dist, plays Ableton clock into the page and
+// checks notes come out. Run: node web/tests/browser_test.cjs [screenshot.png]
+const http = require('http'), fs = require('fs'), path = require('path');
+const { chromium } = require('playwright');
+const dist = path.join(__dirname, '..', 'dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.wasm': 'application/wasm' };
+
+const fakeMidi = () => {
+  const sent = [];
+  window.__sent = sent;
+  const out = { id: 'o1', name: 'IAC Driver Bus 1', send: (d, t) => sent.push({ d: Array.from(d), t: t || performance.now() }) };
+  const inp = { id: 'i2', name: 'IAC Driver Bus 2', onmidimessage: null };
+  window.__clockIn = (bytes) => inp.onmidimessage && inp.onmidimessage({ data: new Uint8Array(bytes), timeStamp: performance.now() });
+  navigator.requestMIDIAccess = async () => ({
+    outputs: new Map([['o0', { id: 'o0', name: 'Other synth', send() {} }], ['o1', out]]),
+    inputs: new Map([['i1', { id: 'i1', name: 'IAC Driver Bus 1' }], ['i2', inp]]),
+    onstatechange: null,
+  });
+};
+
+(async () => {
+  const server = http.createServer((req, res) => {
+    const f = path.join(dist, decodeURIComponent(req.url.split('?')[0]).replace(/\/$/, '/index.html'));
+    if (!f.startsWith(dist) || !fs.existsSync(f)) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' });
+    fs.createReadStream(f).pipe(res);
+  }).listen(0);
+  const url = `http://127.0.0.1:${server.address().port}/`;
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: process.argv[2] ? 2 : 1 });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.addInitScript(fakeMidi);
+  await page.goto(url);
+  await page.waitForFunction(() => window.genvolve);
+  let fails = 0;
+  const ok = (c, w) => { console.log(c ? 'ok  ' : 'FAIL', w); if (!c) fails++; };
+
+  ok(await page.$eval('#out', (s) => s.selectedOptions[0].textContent) === 'IAC Driver Bus 1', 'MIDI OUT picks IAC Bus 1');
+  ok(await page.$eval('#in', (s) => s.selectedOptions[0].textContent) === 'IAC Driver Bus 2', 'CLOCK IN picks IAC Bus 2');
+  ok(!(await page.$eval('#help', (h) => h.hidden)), 'setup help opens on the first visit');
+  await page.click('#helpclose');
+  ok(await page.$eval('#play', (b) => b.disabled), 'Play is Ableton\'s while Ableton is the clock');
+
+  // Ableton: Start + 4 bars of clock at 120 BPM, in real time
+  await page.evaluate(async () => {
+    window.__sent.length = 0;
+    window.__clockIn([0xFA]);
+    for (let k = 0; k < 24 * 4 * 4; k++) { window.__clockIn([0xF8]); await new Promise((r) => setTimeout(r, 20.8)); }
+  });
+  ok(await page.evaluate(() => window.genvolve.core.playing()), 'playing with Ableton');
+  const status = await page.$eval('#clockstatus', (e) => e.textContent);
+  ok(status === 'FOLLOWING ABLETON', `status: ${status}`);
+  const tempo = await page.$eval('#tempo', (e) => e.textContent);
+  ok(/^1[1-3]\d\.\d BPM$/.test(tempo), `tempo shown: ${tempo}`);
+  const notes = await page.evaluate(() => window.__sent.filter((e) => (e.d[0] & 0xF0) === 0x90 && e.d[2]).length);
+  ok(notes > 5, `notes sent to IAC Bus 1: ${notes}`);
+  ok(await page.$$eval('.cell.ph', (c) => c.length) >= 4, 'playheads drawn');
+  if (process.argv[2]) await page.screenshot({ path: process.argv[2], fullPage: true });
+  await page.evaluate(() => window.__clockIn([0xFC]));
+  ok(!(await page.evaluate(() => window.genvolve.core.playing())), 'Ableton Stop stops');
+
+  // editing: click a step on T6 (empty) and roll T1
+  const cell = (t, i) => `#grid .trow:nth-child(${t + 1}) .cell:nth-of-type(${i + 1})`;
+  await page.click('#grid .trow:nth-child(6) .cell >> nth=2');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_step_on(5, 2)) === 1, 'click switches a step on');
+  ok(await page.$eval('#inspector', (r) => r.textContent.includes('VELOCITY')), 'STEP card shows the step');
+  await page.keyboard.press('Control+z');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_step_on(5, 2)) === 0, 'Ctrl+Z undoes it');
+  // settings: pick a generator from the menu, roll, type a length, drag a fader
+  await page.click('#grid .trow:nth-child(6) .tlabel .tn');
+  const genSel = page.locator('.card:nth-child(3) select').first();
+  await genSel.selectOption({ label: 'WALK' });
+  await page.click('text=ROLL NEW PATTERN');
+  const hits = await page.evaluate(() => { let n = 0; for (let i = 0; i < 32; i++) n += window.genvolve.core.x.gv_step_on(5, i); return n; });
+  ok(hits > 0, `menu GENERATOR + ROLL fill T6 (${hits} steps)`);
+  const lenBox = page.locator('.card:nth-child(2) .ctl').filter({ hasText: 'LENGTH' }).locator('input[type=number]');
+  await lenBox.fill('12');
+  await lenBox.press('Enter');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_len(5)) === 12, 'LENGTH typed as 12');
+  const fader = page.locator('.card:nth-child(4) .ctl').filter({ hasText: 'AMOUNT' }).locator('input[type=range]');
+  await fader.fill('60');
+  ok(await page.evaluate(() => window.genvolve.core.param(37).value) === 60, 'AMOUNT fader to 60%');
+  await page.click('#undo');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_len(5)) === 16, 'UNDO takes the length back');
+
+  // internal clock
+  await page.selectOption('#clockmode', 'internal');
+  await page.click('#play');
+  await page.waitForTimeout(1000);
+  const f8 = await page.evaluate(() => window.__sent.filter((e) => e.d[0] === 0xF8).length);
+  ok(f8 > 20, `internal clock sends MIDI clock (${f8} in 1 s)`);
+  await page.click('#play');
+
+  // drum track lanes
+  await page.selectOption('#clockmode', 'ableton');
+  await page.evaluate(() => { window.genvolve.core.x.gv_select(3, 0, 0); });
+  await page.locator('.card:nth-child(2) select').first().selectOption({ label: 'DRUMS (8 LANES)' });
+  await page.waitForTimeout(100);
+  ok(!(await page.$eval('#drums', (d) => d.hidden)), 'a drum track opens its lanes');
+  if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: true });
+
+  // saved in the browser across a reload
+  await page.waitForTimeout(2500);
+  const before = await page.evaluate(() => window.genvolve.core.save());
+  await page.reload();
+  await page.waitForFunction(() => window.genvolve);
+  ok(await page.evaluate(() => window.genvolve.core.save()) === before, 'pattern kept across a reload');
+  ok(await page.$eval('#clockmode', (s) => s.value) === 'ableton', 'clock choice kept');
+
+  ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
+  await browser.close();
+  server.close();
+  console.log(fails ? `${fails} failed` : 'all passed');
+  process.exit(fails ? 1 : 0);
+})();
