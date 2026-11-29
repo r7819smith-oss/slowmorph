@@ -680,5 +680,31 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(seedOf('42') !== seedOf('43') && seedOf('x') === seedOf(' X '), 'seed words: case and spaces do not matter');
 }
 
+// MORPH to a scene over bars; TEMPO GLIDE
+{
+  const { core, clock } = await fresh();
+  const x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  for (let i = 0; i < 16; i++) x.gv_toggle(0, i);
+  x.gv_scene_store(0);                                        // scene 1: T1 every 16th
+  for (let i = 0; i < 16; i++) x.gv_toggle(0, i);             // now T1 empty
+  const on = () => { let n = 0; for (let i = 0; i < 16; i++) n += x.gv_step_on(0, i); return n; };
+  ok(x.gv_morph_to(-1, 0, 4) === TRACKS && x.gv_morph_left(0) === 4, 'MORPH to scene 1 over 4 bars, every track');
+  x.gv_bpm_glide(160, 4);
+  clock.setMode('internal');
+  let now = 0;
+  clock.togglePlay(now);
+  const counts = [], bpms = [];
+  for (let bar = 1; bar <= 4; bar++) {
+    for (; core.tickPos() < bar * 384 + 2; now += 5) clock.pump(now);
+    counts.push(on()); bpms.push(core.bpm());
+  }
+  clock.togglePlay(now);
+  ok(counts[0] > 0 && counts[0] < 16 && counts[3] === 16 && counts.every((c, i) => !i || c >= counts[i - 1]), `steps arrive bar by bar, all on the last (${counts})`);
+  ok(x.gv_morph_left(0) === 0 && x.gv_morph_slot(0) === -1, 'MORPH done');
+  ok(bpms[0] > 120 && bpms[0] < 160 && bpms[3] === 160 && x.gv_bpm_glide_left() === 0, `TEMPO GLIDE 120 -> 160 over 4 bars (${bpms})`);
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

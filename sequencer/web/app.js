@@ -549,6 +549,26 @@ function buildLive() {
   const setAF = () => { core.x.gv_set_auto_fill(Number($('afevery').value), Number($('afwho').value)); dirty = true; };
   $('afevery').onchange = setAF;
   $('afwho').onchange = setAF;
+  for (let k = 0; k < 8; k++) $('mphto').add(new Option(`SCENE ${k + 1}`, String(k)));
+  $('mphgo').onclick = () => {
+    const x = core.x, all = $('mphwho').value === 'all', t = x.gv_sel_track();
+    let busy = false;
+    for (let i = 0; i < TRACKS; i++) busy ||= x.gv_morph_left(i) > 0;
+    if (busy) { x.gv_morph_to(-1, -1, 0); say('MORPH STOPPED WHERE IT WAS'); return; }
+    const k = Number($('mphto').value), bars = Number($('mphbars').value);
+    if (!x.gv_scene_tracks(k)) { say(`SCENE ${k + 1} IS EMPTY: STORE IT FIRST`); return; }
+    const n = x.gv_morph_to(all ? -1 : t, k, bars);
+    say(n ? `${n} TRACK${n > 1 ? 'S' : ''} GLIDE TO SCENE ${k + 1} OVER ${bars} BARS${core.playing() ? '' : ' (FROM PLAY)'}` : 'NOTHING TO MORPH (LOCKED, OR NOT IN THE SCENE)');
+    dirty = true;
+  };
+  $('glgo').onclick = () => {
+    const x = core.x;
+    if (x.gv_bpm_glide_left()) { x.gv_bpm_glide(0, 0); say('TEMPO GLIDE STOPPED'); return; }
+    if (clock.mode !== 'internal') { say('TEMPO GLIDE NEEDS GENVOLVE IS THE CLOCK (ABLETON SETS ITS OWN TEMPO)'); return; }
+    const bpm = Math.max(30, Math.min(300, parseInt($('glbpm').value, 10) || 120)), bars = Number($('glbars').value);
+    x.gv_bpm_glide(bpm, bars);
+    say(`TEMPO GLIDES TO ${bpm} BPM OVER ${bars} BARS`);
+  };
   $('abA').onclick = () => abFlip('A');
   $('abB').onclick = () => abFlip('B');
   $('abcopy').onclick = () => {
@@ -586,6 +606,12 @@ function drawLive() {
   const ae = document.activeElement;
   if (ae !== $('afevery') && $('afevery').value !== String(x.gv_auto_fill())) $('afevery').value = String(x.gv_auto_fill());
   if (ae !== $('afwho') && $('afwho').value !== String(x.gv_auto_fill_all())) $('afwho').value = String(x.gv_auto_fill_all());
+  let mph = -1, mphLeft = 0;
+  for (let i = 0; i < TRACKS; i++) if (x.gv_morph_left(i) > mphLeft) { mphLeft = x.gv_morph_left(i); mph = x.gv_morph_slot(i); }
+  setTxt($('mphgo'), mphLeft ? 'STOP' : 'MORPH');
+  setTxt($('glgo'), x.gv_bpm_glide_left() ? 'STOP' : 'GLIDE');
+  setTxt($('mphstate'), (mphLeft ? `GLIDING TO SCENE ${mph + 1}, ${mphLeft} BAR${mphLeft > 1 ? 'S' : ''} TO GO` : '') +
+    (x.gv_bpm_glide_left() ? `${mphLeft ? ' . ' : ''}TEMPO ${core.bpm()} -> ${x.gv_bpm_glide_to()} BPM` : ''));
   setCls($('abA'), 'ab' + (ab.cur === 'A' ? ' cur' : ''));
   setCls($('abB'), 'ab' + (ab.cur === 'B' ? ' cur' : '') + (ab.B || ab.cur === 'B' ? '' : ' empty'));
   const now = x.gv_scene_now(), q = x.gv_scene_queued();
