@@ -2089,6 +2089,10 @@ If notes are late, set a small negative *MIDI Clock Sync Delay* for Bus 2.
 
 ### Browser test checklist (Roy, on the Mac)
 
+Which version: the header shows BUILD with the date, London time, and the
+commit (e.g. BUILD 29 Nov 2026 14:50 abc1234). If it looks older than the
+latest merge, reload with Cmd+Shift+R (GitHub Pages can cache for 10 min).
+
 W1. Page opens in Chrome, asks for MIDI, shows IAC Driver Bus 1 / Bus 2.
 W2. Play in Ableton: the header says FOLLOWING ABLETON, the tempo matches
     Ableton's, playheads run, Ableton's tracks 1-4 play the ambient set.

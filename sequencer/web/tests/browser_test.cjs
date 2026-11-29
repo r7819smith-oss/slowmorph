@@ -147,6 +147,7 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.save()) === before, 'pattern kept across a reload');
   ok(await page.$eval('#clockmode', (s) => s.value) === 'ableton', 'clock choice kept');
 
+  ok(/^BUILD \d\d \w{3} \d{4} \d\d:\d\d \w+$|^BUILD LOCAL$/.test(await page.$eval('#build', (e) => e.textContent)), 'build stamp in the header');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
   await browser.close();
   server.close();
