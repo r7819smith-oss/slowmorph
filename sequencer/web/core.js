@@ -15,7 +15,7 @@ export const GROUP = { SONG: 0, TRACK: 1, GEN: 2, EVOLVE: 3, STEP: 4 };
 export const TRACKS = 8, STEPS = 32, LANES = 8, PPQN = 96;
 
 // The core only writes text to stdout/stderr (never in normal use) and never
-// opens files: these three WASI calls are all it imports.
+// opens files: these are the only WASI calls it really uses.
 function wasiStubs(getMem) {
   const dec = new TextDecoder();
   return {
@@ -38,15 +38,22 @@ function wasiStubs(getMem) {
 
 export async function loadCore(source) {
   let mem = null;
-  const imports = { wasi_snapshot_preview1: wasiStubs(() => mem) };
-  let inst;
-  if (source instanceof ArrayBuffer || ArrayBuffer.isView(source)) {
-    inst = (await WebAssembly.instantiate(source, imports)).instance;
-  } else {
+  let bytes = source;
+  if (!(source instanceof ArrayBuffer || ArrayBuffer.isView(source))) {
     const res = await fetch(source);
     if (!res.ok) throw new Error(`could not load ${source}: ${res.status}`);
-    inst = (await WebAssembly.instantiate(await res.arrayBuffer(), imports)).instance;
+    bytes = await res.arrayBuffer();
   }
+  const mod = await WebAssembly.compile(bytes);
+  // Newer wasi-libc builds also ask for other WASI calls (e.g. fd_prestat_get
+  // at start-up). None is needed: answer EBADF (8) to the preopen scan and
+  // ENOSYS (52) to the rest.
+  const known = wasiStubs(() => mem), wasi = {};
+  for (const imp of WebAssembly.Module.imports(mod)) {
+    if (imp.module !== 'wasi_snapshot_preview1' || imp.kind !== 'function') continue;
+    wasi[imp.name] = known[imp.name] || (imp.name === 'fd_prestat_get' ? () => 8 : imp.name === 'proc_exit' ? (c) => { throw new Error(`core exited (${c})`); } : () => 52);
+  }
+  const inst = await WebAssembly.instantiate(mod, { wasi_snapshot_preview1: wasi });
   const x = inst.exports;
   mem = x.memory;
   x._initialize();
