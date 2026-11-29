@@ -9,7 +9,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', seeds: [], folded: [], cardsH: 0, view: 'edit' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', seeds: [], trackOut: ['', '', '', '', '', '', '', ''], folded: [], cardsH: 0, view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -21,6 +21,7 @@ function readPrefs() {
       if (['play', 'record', 'transpose', 'key'].includes(v.keysMode)) p.keysMode = v.keysMode;
       if (['vel', 'prob', 'cc'].includes(v.lane)) p.lane = v.lane;
       if (['all', 'scale', 'chord'].includes(v.rollLock)) p.rollLock = v.rollLock;
+      if (Array.isArray(v.trackOut)) p.trackOut = Array.from({ length: 8 }, (_, t) => (typeof v.trackOut[t] === 'string' ? v.trackOut[t] : ''));
       if (Array.isArray(v.seeds)) p.seeds = v.seeds.filter((x) => typeof x === 'string').slice(0, 12);
       if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
       if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
@@ -40,11 +41,39 @@ function say(text) { if (text) { $('msg').textContent = text; msgUntil = perform
 // Every note goes out through here. The time stamp is checked so a bad
 // value can never park a message in Chrome's MIDI queue far in the future.
 function send(bytes, t) {
-  if (!out) return;
   const now = performance.now();
   if (!Number.isFinite(t) || t < now) t = now;
   else if (t > now + 1000) t = now + 1000;
-  try { out.send(bytes, t); } catch (e) { /* port went away: the next refresh picks another */ }
+  if (!routed) {
+    if (out) try { out.send(bytes, t); } catch (e) { /* port went away: the next refresh picks another */ }
+    return;
+  }
+  const to = bytes[0] >= 0xF0 ? allPorts : chPorts[bytes[0] & 15];
+  for (const p of to) try { p.send(bytes, t); } catch (e) { /* gone */ }
+}
+
+// PER TRACK outputs: a track can go to its own port (else MIDI OUT).
+// Notes go by channel: every port of a track on that channel gets it;
+// clock and Start/Stop go to every port in use.
+let trackOuts = new Array(8).fill(null), routed = false, chPorts = [], allPorts = [];
+function routeOutputs() {
+  routed = trackOuts.some((p) => p && p !== out);
+  if (!routed) return;
+  chPorts = Array.from({ length: 16 }, () => []);
+  const all = new Set(out ? [out] : []);
+  for (let t = 0; t < TRACKS; t++) {
+    const p = trackOuts[t] || out;
+    if (!p) continue;
+    all.add(p);
+    const list = chPorts[core.x.gv_channel(t)];
+    if (!list.includes(p)) list.push(p);
+  }
+  for (let ch = 0; ch < 16; ch++) if (!chPorts[ch].length && out) chPorts[ch].push(out);   // a channel no track has
+  allPorts = [...all];
+}
+function pickTrackOuts() {
+  trackOuts = prefs.trackOut.map((name) => (name && midi ? [...midi.outputs.values()].find((p) => p.name === name) || null : null));
+  routeOutputs();
 }
 
 // An error in drawing or timing must not stop the page: it is shown in the
@@ -135,6 +164,8 @@ function fillPorts() {
   ks.value = kp ? kp.id : '';
   $('keysmode').hidden = !kp;
   useOut(o);
+  pickTrackOuts();
+  if (!$('ports').hidden) buildPorts();
   useIn(i, kp);
 }
 
@@ -142,6 +173,7 @@ function useOut(port) {
   if (out === port) return;
   if (out) { core.panic(); clock.flush(performance.now()); }
   out = port;
+  routeOutputs();
 }
 
 // Only rewire when the port really changes: opening a port makes Chrome send
@@ -1160,6 +1192,31 @@ function download() {
   say('SAVED genvolve.pat: RENAME IT seq4h.pat FOR THE HANDHELD');
 }
 
+// ---------------------------------------------------------------- PER TRACK outputs
+function buildPorts() {
+  const box = $('portlist');
+  box.innerHTML = '';
+  const names = midi ? [...midi.outputs.values()].map((p) => p.name) : [];
+  for (let t = 0; t < TRACKS; t++) {
+    const l = document.createElement('label');
+    l.className = 'xtrk';
+    l.dataset.help = `Where T${t + 1} goes. MIDI OUT: the port at the top (now ${out ? out.name : 'none'}).`;
+    const sel = document.createElement('select');
+    sel.add(new Option('MIDI OUT', ''));
+    for (const n of names) sel.add(new Option(n, n));
+    if (prefs.trackOut[t] && !names.includes(prefs.trackOut[t])) sel.add(new Option(prefs.trackOut[t] + ' (NOT CONNECTED)', prefs.trackOut[t]));
+    sel.value = prefs.trackOut[t];
+    sel.onchange = () => {
+      prefs.trackOut[t] = sel.value; savePrefs();
+      core.panic(); clock.flush(performance.now());   // notes on the old port end there
+      pickTrackOuts();
+      say(`T${t + 1} GOES TO ${sel.value || 'MIDI OUT'}`);
+    };
+    l.append(`T${t + 1} `, sel);
+    box.appendChild(l);
+  }
+}
+
 // ---------------------------------------------------------------- share
 const shareBase = () => location.origin + location.pathname;
 async function openShare() {
@@ -1339,6 +1396,9 @@ function wire() {
   };
   $('helpbtn').onclick = () => { $('help').hidden = !$('help').hidden; };
   $('helpclose').onclick = () => { $('help').hidden = true; };
+  $('portsbtn').onclick = () => { if ($('ports').hidden) { buildPorts(); $('ports').hidden = false; } else $('ports').hidden = true; };
+  $('pclose').onclick = () => { $('ports').hidden = true; };
+  $('pallmain').onclick = () => { prefs.trackOut = prefs.trackOut.map(() => ''); savePrefs(); core.panic(); clock.flush(performance.now()); pickTrackOuts(); buildPorts(); say('EVERY TRACK GOES TO MIDI OUT'); };
   $('sharebtn').onclick = () => { if ($('share').hidden) openShare(); else $('share').hidden = true; };
   $('sclose').onclick = () => { $('share').hidden = true; };
   $('sharecopy').onclick = async () => {
@@ -1455,6 +1515,7 @@ async function main() {
     if (view === 'live') guard('live', drawLive);
     if (view === 'arrange') guard('arrange', drawArrange);
     guard('track card', drawInspector);
+    if (routed) guard('ports', routeOutputs);   // a track's channel may have changed
     if (core.playing()) dirty = true;   // evolve changes the pattern while it plays
   };
   requestAnimationFrame(frame);

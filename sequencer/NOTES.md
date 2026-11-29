@@ -2490,6 +2490,21 @@ at random, DRUNK +-8 / +-20, ACCENTS +18 on beats, -14 off-beats, FLAT all
 offsets 0; AMOUNT scales it. Drum hits have no offset, so drum tracks take
 the velocity part only (SWING moves them).
 
+W32. Per-track ports (PR 70): FM1 (or the Digitone) on USB, Ableton open.
+    PER TRACK (top bar): T1 to the FM1's port, the rest MIDI OUT. Play: T1
+    sounds on the FM1 only, the others in Ableton. With GENVOLVE IS THE
+    CLOCK and SEND CLOCK the FM1 follows the tempo too (FM1 CLOCK page:
+    USB). Unplug the FM1: T1's row says NOT CONNECTED; plug it back in: T1
+    plays there again. ALL TO MIDI OUT puts everything back. PANIC and
+    HELP moved to the right of the top line.
+
+Per-track ports (PR 70): prefs.trackOut (port names, '' = MIDI OUT), so a
+reconnected device is found by name. send() routes a channel message to
+the ports of every track on that channel (a channel no track has: MIDI
+OUT) and clock / Start / Stop to every port in use; the table is rebuilt
+when a port changes and every frame while any track has its own port (a
+channel may change). One port for everything costs nothing extra.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

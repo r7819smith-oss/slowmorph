@@ -15,7 +15,7 @@ const fakeMidi = () => {
   const keys = { id: 'k1', name: 'Keystation 49', onmidimessage: null };
   window.__keyIn = (bytes) => keys.onmidimessage && keys.onmidimessage({ data: new Uint8Array(bytes), timeStamp: performance.now() });
   navigator.requestMIDIAccess = async () => ({
-    outputs: new Map([['o0', { id: 'o0', name: 'Other synth', send() {} }], ['o1', out]]),
+    outputs: new Map([['o0', { id: 'o0', name: 'Other synth', send: (d) => (window.__sent0 = window.__sent0 || []).push(Array.from(d)) }], ['o1', out]]),
     inputs: new Map([['i1', { id: 'i1', name: 'IAC Driver Bus 1' }], ['i2', inp], ['k1', keys]]),
     onstatechange: null,
   });
@@ -335,6 +335,30 @@ const fakeMidi = () => {
   ok(Math.abs((await cardsH()) - (h0 + 80)) < 6, `dragging the bar makes the cards taller (${h0} -> ${await cardsH()})`);
   await page.dblclick('#cardsbar');
   ok(Math.abs((await cardsH()) - h0) < 6, 'double-click: the usual split again');
+
+  // PER TRACK: T1 to another port; its notes go there, the rest stay on MIDI OUT
+  await page.click('#portsbtn');
+  await page.locator('#portlist select').nth(0).selectOption('Other synth');
+  await page.click('#pclose');
+  const routed = await page.evaluate(async () => {
+    const g = window.genvolve, x = g.core.x;
+    window.__sent0 = []; window.__sent.length = 0;
+    for (let i = 0; i < 16; i++) if (!x.gv_step_on(0, i)) x.gv_toggle(0, i);
+    g.clock.setMode('internal');
+    g.clock.togglePlay(performance.now());
+    await new Promise((r) => setTimeout(r, 1200));
+    g.clock.togglePlay(performance.now());
+    const ch0 = x.gv_channel(0);
+    const on = (l) => l.filter((d) => (d[0] & 0xF0) === 0x90 && d[2]);
+    const a = on(window.__sent0), b = on(window.__sent.map((e) => e.d));
+    g.clock.setMode('ableton');
+    return { other: a.length, otherOk: a.every((d) => (d[0] & 15) === ch0), main: b.length, mainNoT1: b.every((d) => (d[0] & 15) !== ch0) };
+  });
+  ok(routed.other > 0 && routed.otherOk, `T1's notes go to Other synth (${routed.other})`);
+  ok(routed.mainNoT1, `and not to MIDI OUT, which keeps the rest (${routed.main})`);
+  await page.click('#portsbtn');
+  await page.click('#pallmain');
+  await page.click('#pclose');
 
   // SEED: the same word rebuilds the same set
   await page.fill('#seed', 'heron');

@@ -240,3 +240,4 @@ nav #out, nav #in { max-width: 140px; }
 .pkey.ct { color: #4fc3f7; }
 .seedbox { margin-left: auto; display: flex; gap: 6px; align-items: center; font-size: 11px; }
 .seedbox input { width: 120px; }
+.hright { margin-left: auto; display: flex; gap: 6px; }
