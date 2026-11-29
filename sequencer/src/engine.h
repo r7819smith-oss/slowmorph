@@ -212,6 +212,8 @@ typedef struct {
     uint8_t from_mark;    /* every Start puts the start mark back first */
     uint8_t quant;        /* queued scenes and songs switch at a bar line that is a multiple of this: 1, 2, 4 or 8 */
     int8_t density[SEQ_TRACKS];   /* PERFORM: -100 (thinner) .. +100 (busier); 0 = as written */
+    uint8_t fill_every;   /* AUTO FILL: a fill on the last bar of every this many bars (2, 4, 8, 16); 0 = off */
+    uint8_t fill_all;     /* ...on every track (1) or the drum tracks only (0) */
     /* Running state (not saved). */
     uint32_t count_left;  /* ticks of count-in still to go; 0 = not counting in */
     int16_t click_note;   /* click note sounding, or -1 */

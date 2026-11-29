@@ -64,6 +64,19 @@
     <div class="xrow lvbar"><label data-help="Scenes you click while it plays switch at the next bar line that is a multiple of this many bars from bar 1.">SWITCH EVERY <select id="quant"><option value="1">1 BAR</option><option value="2">2 BARS</option><option value="4">4 BARS</option><option value="8">8 BARS</option></select></label>
       <span id="lvstate" class="lvstate"></span></div>
     <div id="strips" class="strips"></div>
+    <div class="xrow lvbar vary">
+      <b class="vhead">VARIATION</b>
+      <label data-help="How much MUTATE changes: the chance each step changes, as EVOLVE AMOUNT does.">MUTATE <input type="number" id="mutamt" min="1" max="100" value="20">%</label>
+      <select id="mutwho" data-help="Mutate the selected track, or every track in use. Locked tracks and locked steps stay."><option value="sel">SELECTED TRACK</option><option value="all">ALL TRACKS</option></select>
+      <button id="mutgo" data-help="Change the pattern a little, once: one pass of evolution at this %, with the track's EVOLVE kinds (pitch, rhythm and velocity if none are ticked). UNDO takes it back.">MUTATE</button>
+      <span class="sep"></span>
+      <label data-help="A fill on the last bar of every so many bars, by itself (as holding FILL would). Saved with the pattern.">AUTO FILL <select id="afevery"><option value="0">OFF</option><option value="2">EVERY 2 BARS</option><option value="4">EVERY 4 BARS</option><option value="8">EVERY 8 BARS</option><option value="16">EVERY 16 BARS</option></select></label>
+      <select id="afwho" data-help="Fill the drum tracks only, or every track."><option value="0">DRUMS</option><option value="1">ALL TRACKS</option></select>
+      <span class="sep"></span>
+      <span data-help="A/B: two versions of the whole set to compare. Click B to make a copy and change it; click A and B to flip between them while it plays. Each keeps its changes. UNDO takes a flip back.">A/B</span>
+      <button id="abA" class="ab" data-help="Play version A.">A</button><button id="abB" class="ab" data-help="Play version B (the first time: a copy of A to change).">B</button>
+      <button id="abcopy" data-help="Copy the version playing onto the other one.">COPY TO OTHER</button>
+    </div>
   </section>
   <section id="arrange" class="drums fold-body" hidden>
     <div class="xrow lvbar"><label data-help="Play the arrangement: Start (in Ableton or here) begins at section 1 and moves on by itself."><input type="checkbox" id="arron"> ARRANGE ON</label>
@@ -132,6 +145,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Variation (LIVE tab):</b> MUTATE changes the selected track (or all) a little, once, by the %; UNDO takes it back. AUTO FILL plays a fill on the last bar of every 2, 4, 8 or 16 bars. A/B keeps two versions of the whole set: B starts as a copy, flip between them while it plays.</li>
     <li><b>A MIDI keyboard:</b> choose it at KEYS (top). PLAY sounds on the selected track. RECORD writes what you play into the selected track: while playing, on the nearest step; stopped, step by step from the selected step (hold keys for a chord on a POLY track; on a drum track the DRUM MAP note picks the lane). TRANSPOSE moves every note into the key you press, at the next bar line. SET KEY sets KEY. UNDO takes notes back.</li>
     <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. WHAT: WHOLE SONG writes the arrangement as one long clip per track (or EXPORT SONG on the ARRANGE tab); EACH SCENE AS CLIPS writes a clip per track per stored scene for Session view. The panel has the steps.</li>
     <li><b>Info box:</b> hover over anything and the box at the bottom of the page says what it does.</li>

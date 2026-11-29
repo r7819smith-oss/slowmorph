@@ -167,6 +167,9 @@ int live_bar(Seq *s, uint32_t bar) {
         return 1;
     }
     if (arr_bar(s)) return 1;   /* ARRANGE ended with STOP */
+    if (l->fill_every && (bar + 1) % l->fill_every == 0)   /* AUTO FILL: the last bar of every fill_every */
+        for (int t = 0; t < SEQ_TRACKS; t++)
+            if (l->fill_all || s->track[t].type == TRACK_DRUMS) l->fill_auto |= (uint16_t)(1u << t);
     if (bar % (l->quant ? l->quant : 1) == 0) {   /* a switch bar */
         if (l->song_q >= 0) switch_song(s);
         if (l->scene_q >= 0) { live_scene_recall(s, l->scene_q); l->scene_q = -1; }
@@ -463,6 +466,12 @@ void live_save(const Seq *s, FILE *f) {
     fprintf(f, "lq %d\n", l->quant);   /* scene and song switch bars */
     for (int t = 0; t < SEQ_TRACKS; t++)
         if (l->density[t]) fprintf(f, "ld %d %d\n", t, l->density[t]);
+    if (l->fill_every) fprintf(f, "lfa %d %d\n", l->fill_every, l->fill_all);   /* AUTO FILL; older versions skip it */
+}
+
+void live_set_auto_fill(Seq *s, int every, int all) {
+    s->live.fill_every = (uint8_t)(every <= 0 ? 0 : every <= 2 ? 2 : every <= 4 ? 4 : every <= 8 ? 8 : 16);
+    s->live.fill_all = all != 0;
 }
 
 int live_load_line(Seq *s, const char *line) {
@@ -479,6 +488,7 @@ int live_load_line(Seq *s, const char *line) {
         return 1;
     }
     if (sscanf(line, "lq %d", &a) == 1) { live_set_quant(s, a); return 1; }
+    if (sscanf(line, "lfa %d %d", &a, &b) == 2) { live_set_auto_fill(s, a, b); return 1; }
     if (sscanf(line, "ld %d %d", &a, &b) == 2) {
         if (a >= 0 && a < SEQ_TRACKS) s->live.density[a] = (int8_t)clampi(b, -100, 100);
         return 1;

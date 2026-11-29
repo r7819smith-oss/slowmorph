@@ -2369,6 +2369,23 @@ pressed while another is held joins the last step (POLY) or replaces it.
 gv_key_from_note sets KEY, with MOVE ALL NOTES for TRANSPOSE (KEY CHANGE is
 put back after).
 
+W24. Variation (PR 62), LIVE tab, bottom row: MUTATE 20% SELECTED TRACK
+    on T2 while it plays: a few notes change; UNDO takes it back. ALL
+    TRACKS: every track in use changes a little, locked ones stay. AUTO
+    FILL EVERY 4 BARS, DRUMS: the drum track fills on bars 4, 8, 12 ...
+    without touching FILL; save and reload, still on. A/B: click B (a copy
+    of A), change a few things, click A and B in turn while it plays: each
+    keeps its own changes; COPY TO OTHER makes them the same again.
+
+Variation (PR 62): gv_mutate runs gen_evolve_bar once with the track's
+EVOLVE kinds at the given amount (pitch, rhythm and velocity when none are
+ticked; REGENERATE and the pull back left out), then puts EVOLVE back. AUTO
+FILL is Live.fill_every / fill_all in live.c, ORed into fill_auto in
+live_bar on the last bar of each period, saved as "lfa EVERY ALL" (the
+handheld loads and plays it; it has no page for it yet). A/B keeps two
+whole-set texts in localStorage genvolve.ab and flips with gv_load_keep,
+which is gv_load without clearing UNDO (the flip is one undo step).
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

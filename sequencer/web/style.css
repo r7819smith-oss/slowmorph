@@ -212,3 +212,11 @@ body { padding-bottom: 46px; }
 #keysmode { max-width: 92px; }
 nav #out, nav #in { max-width: 140px; }
 #keysmode[hidden] { display: none; }
+
+/* LIVE tab: VARIATION row */
+.vary { flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.vary .vhead { color: var(--on2); font-weight: normal; letter-spacing: .08em; }
+.vary input[type=number] { width: 48px; }
+.ab { min-width: 30px; }
+.ab.cur { background: #1f3a24; border-color: var(--play); color: var(--play); }
+.ab.empty { opacity: .6; }

@@ -570,5 +570,45 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(core.param(P.KEYMODE).value === 0 && root >= 0, 'KEY CHANGE setting left as it was');
 }
 
+// VARIATION: MUTATE, AUTO FILL, A/B load kept in UNDO
+{
+  const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;
+  const snap = (t) => { const a = []; for (let i = 0; i < 32; i++) a.push(x.gv_step_on(t, i) + ':' + x.gv_step_note(t, i) + ':' + x.gv_step_vel(t, i)); return a.join(','); };
+  const t0 = snap(0), t1 = snap(1);
+  x.gv_select(0, 0, 0);
+  const amt0 = core.param(P.AMOUNT).value;
+  x.gv_lock_toggle(1);
+  x.gv_edit_begin(); x.gv_mutate(-1, 60); x.gv_edit_end(0, 1);
+  ok(snap(0) !== t0, 'MUTATE 60% changes T1');
+  ok(snap(1) === t1, 'a locked track stays');
+  x.gv_undo();
+  ok(snap(0) === t0, 'UNDO takes the mutation back');
+  x.gv_lock_toggle(1);
+  ok(core.param(P.AMOUNT).value === amt0, `EVOLVE AMOUNT left as it was (${amt0})`);
+  // AUTO FILL: a drum track with one kick; a fill bar plays more
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  x.gv_select(0, 0, 0); core.set(P.TYPE, 1);
+  for (let l = 0; l < 8; l++) for (let i = 0; i < 32; i++) if (x.gv_drum_vel(0, l, i)) x.gv_drum_toggle(0, l, i);
+  x.gv_drum_toggle(0, 0, 0);
+  const perBar = () => { const { byCh } = renderBars(core, spare, 4); const l = (byCh.get(x.gv_channel(0)) || []).filter((e) => (e.m[0] & 0xF0) === 0x90 && e.m[2]); return [0, 1, 2, 3].map((b) => l.filter((e) => e.t >= b * 384 && e.t < (b + 1) * 384).length); };
+  const plain = perBar();
+  x.gv_set_auto_fill(2, 0);
+  const filled = perBar();
+  ok(x.gv_auto_fill() === 2 && /^lfa 2 0$/m.test(core.save()), 'AUTO FILL every 2 bars, saved (lfa line)');
+  ok(filled[0] === plain[0] && filled[2] === plain[2] && filled[1] > plain[1] && filled[3] > plain[3], `fills on bars 2 and 4 (${plain} -> ${filled})`);
+  x.gv_set_auto_fill(0, 0);
+  ok(!/^lfa /m.test(core.save()), 'AUTO FILL off: no line');
+  // A/B: loadKeep keeps playing and is one UNDO step
+  const a = core.save();
+  x.gv_toggle(0, 5);
+  const b = core.save();
+  core.loadKeep(a);
+  x.gv_edit_begin(); core.loadKeep(b); x.gv_edit_end(0, 2);
+  ok(core.save() === b && x.gv_undo_count() > 0, 'A/B flip is kept in UNDO');
+  x.gv_undo();
+  ok(core.save() === a, 'UNDO flips back');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

@@ -534,10 +534,56 @@ function buildLive() {
     stripEls.push({ d, name, m, so, range, em: dens.querySelector('em'), fill });
   }
   $('quant').onchange = () => { core.x.gv_set_quant(Number($('quant').value)); dirty = true; };
+  // VARIATION: MUTATE, AUTO FILL, A/B
+  $('mutgo').onclick = () => {
+    const amt = Math.max(1, Math.min(100, parseInt($('mutamt').value, 10) || 20)), all = $('mutwho').value === 'all';
+    const t = core.x.gv_sel_track();
+    if (!all && core.x.gv_locked(t)) { say(`T${t + 1} IS LOCKED`); return; }
+    edit(() => core.x.gv_mutate(all ? -1 : t, amt));
+    say(`MUTATED ${all ? 'EVERY TRACK' : 'T' + (t + 1)} BY ${amt}% (UNDO TAKES IT BACK)`);
+  };
+  const setAF = () => { core.x.gv_set_auto_fill(Number($('afevery').value), Number($('afwho').value)); dirty = true; };
+  $('afevery').onchange = setAF;
+  $('afwho').onchange = setAF;
+  $('abA').onclick = () => abFlip('A');
+  $('abB').onclick = () => abFlip('B');
+  $('abcopy').onclick = () => {
+    const o = ab.cur === 'A' ? 'B' : 'A';
+    ab[o] = core.save();
+    saveAB();
+    say(`${ab.cur} COPIED ONTO ${o}`);
+  };
+}
+
+// A/B: two versions of the whole set (kept in the browser)
+const AB_KEY = 'genvolve.ab';
+const ab = (() => {
+  try { const v = JSON.parse(localStorage.getItem(AB_KEY) || '{}'); return { cur: v.cur === 'B' ? 'B' : 'A', A: typeof v.A === 'string' ? v.A : '', B: typeof v.B === 'string' ? v.B : '' }; }
+  catch (e) { return { cur: 'A', A: '', B: '' }; }
+})();
+function saveAB() { try { localStorage.setItem(AB_KEY, JSON.stringify(ab)); } catch (e) { say('A/B COULD NOT BE KEPT: BROWSER STORAGE IS FULL'); } }
+function abFlip(to) {
+  if (to === ab.cur) { say(`${to} IS PLAYING`); return; }
+  const here = core.save(), fresh = !ab[to];
+  const there = ab[to] || here;
+  ab[ab.cur] = here;
+  let okLoad = false;
+  edit(() => { okLoad = core.loadKeep(there); });
+  if (!okLoad) { say(`${to} COULD NOT BE READ: KEPT ${ab.cur}`); return; }
+  clock.applySync();
+  ab.cur = to;
+  ab[to] = there;
+  saveAB();
+  say(fresh ? `${to} IS A COPY OF ${to === 'A' ? 'B' : 'A'}: CHANGE IT, THEN FLIP BACK TO COMPARE` : `NOW PLAYING ${to}`);
 }
 
 function drawLive() {
   const x = core.x;
+  const ae = document.activeElement;
+  if (ae !== $('afevery') && $('afevery').value !== String(x.gv_auto_fill())) $('afevery').value = String(x.gv_auto_fill());
+  if (ae !== $('afwho') && $('afwho').value !== String(x.gv_auto_fill_all())) $('afwho').value = String(x.gv_auto_fill_all());
+  setCls($('abA'), 'ab' + (ab.cur === 'A' ? ' cur' : ''));
+  setCls($('abB'), 'ab' + (ab.cur === 'B' ? ' cur' : '') + (ab.B || ab.cur === 'B' ? '' : ' empty'));
   const now = x.gv_scene_now(), q = x.gv_scene_queued();
   sceneEls.forEach((d, k) => {
     const n = x.gv_scene_tracks(k);
