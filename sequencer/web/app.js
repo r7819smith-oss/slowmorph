@@ -397,6 +397,17 @@ const HELP = {
   RATCHET: 'Repeat the note this many times inside its step.', COND: 'Which passes the step plays on (1:2 = every other time round, FIRST, PRE ...).',
   DLANE: 'The drum lane edited below.', DVEL: 'Velocity of the hit on this step (0 = no hit).', DPROB: 'Chance the hit plays.',
   DRAT: 'Repeat the hit inside its step.', DCOND: 'Which passes the hit plays on.',
+  MOD_ON: 'Modulation on or off: four LFOs that move MIDI CCs (filters, pan, sends, macros in Ableton). Off: no CC is sent.',
+  LFO: 'Which of the four LFOs the settings below change.', LWAVE: 'The LFO\'s shape: SINE, TRIANGLE, RAMPS, SQUARE, S+H (random steps) or SMOOTH (random glides).',
+  LSYNC: 'On: the cycle is in bars and beats and follows the tempo, starting again with bar 1. Off: in seconds.',
+  LRATE: 'How long one cycle of the LFO takes.', LPHASE: 'Where in its cycle the LFO starts at bar 1.',
+  LHOLD: 'Pause the LFO where it is: its CCs stop moving.', LSTOPHOLD: 'Pause the LFO while Genvolve is stopped.',
+  DEST: 'Which of the 16 destinations the settings below change. Each one moves one CC.',
+  DON: 'This destination sends its CC.', DLFO: 'The LFO that moves it.',
+  DTO: 'Where it goes: a track\'s MIDI channel (it follows the track), the channels of T1-T4, T5-T8 or all eight, or a fixed channel.',
+  DCC: 'The MIDI CC number it sends (74 is often a filter cutoff). In Ableton: map it with MIDI Map mode and SEND ONCE.',
+  DLO: 'The lowest value it sends.', DHI: 'The highest value it sends. LOW to HIGH is how far it moves.',
+  DINV: 'Move the other way: HIGH when the LFO is low.',
 };
 const BUTTON_HELP = {
   'SNAP NOTES INTO KEY': 'Move every note into the current scale now.',
@@ -406,6 +417,7 @@ const BUTTON_HELP = {
   'SET ANCHOR': 'Remember this pattern: evolution is pulled back towards it (PULL TO ANCHOR).',
   'CLEAR': 'Forget the anchor.',
   'NEW PATTERN': 'Make another pattern for this INSTRUMENT and STYLE.',
+  'SEND ONCE': 'Send this destination\'s CC once, now. In Ableton: press MIDI Map mode (Cmd+M), click the knob to move, then click SEND ONCE; Ableton learns it.',
 };
 
 function reroll() { core.x.gv_reapply_role(core.x.gv_sel_track()); }
@@ -540,6 +552,9 @@ const CARDS = [
     '-ANCHOR', ['SET ANCHOR', () => core.x.gv_anchor(1)], ['CLEAR', () => core.x.gv_anchor(0)], 'PULL'] },
   { title: 'STEP', step: true, items: ['ON', 'NOTE', 'VEL', 'GATE', 'HOLD', 'NUDGE', 'PROB', 'LOCK', 'SCHORD', 'RATCHET', 'COND',
     'DLANE', 'DVEL', 'DPROB', 'DRAT', 'DCOND'] },
+  { title: 'MOD', items: ['MOD_ON', 'MODMETER', '-LFO', 'LFO', 'LWAVE', 'LSYNC', 'LRATE', 'LPHASE', 'LHOLD', 'LSTOPHOLD',
+    '-DESTINATION', 'DEST', 'DON', 'DLFO', 'DTO', 'DCC', 'DLO', 'DHI', 'DINV',
+    ['SEND ONCE', () => { const n = core.x.gv_mod_send_once(); say(n ? 'SENT: NOW CLICK THE CONTROL IN ABLETON\'S MIDI MAP MODE' : 'NOTHING SENT'); }]] },
 ];
 const controls = [];   // { id, el, kind, ... }
 let slotEls = [];
@@ -600,10 +615,46 @@ function buildInspector() {
       btns = null;
       if (it.startsWith('-')) { const h = document.createElement('div'); h.className = 'sub'; h.textContent = it.slice(1); d.appendChild(h); }
       else if (it === 'SLOTS') d.appendChild(buildSlots());
+      else if (it === 'MODMETER') d.appendChild(buildModMeter());
       else d.appendChild(makeControl(P[it]));
     }
     host.appendChild(d);
   }
+}
+
+// MOD card: the four LFOs moving, and every destination that is on with the
+// value it sends now (click one to edit it).
+let modEls = null;
+function buildModMeter() {
+  const g = document.createElement('div');
+  g.className = 'modmeter';
+  g.dataset.help = 'The four LFOs as they move, and below them every destination that is sending: its CC, where it goes and its value now. Click a destination to edit it.';
+  g.innerHTML = [0, 1, 2, 3].map((l) => `<div class="mlfo"><span>LFO ${l + 1}</span><i><b></b></i></div>`).join('') + '<div class="mdests"></div>';
+  modEls = { lfos: [...g.querySelectorAll('.mlfo b')], dests: g.querySelector('.mdests'), sig: '' };
+  modEls.dests.addEventListener('click', (e) => {
+    const r = e.target.closest('[data-d]');
+    if (r) core.set(P.DEST, Number(r.dataset.d));
+  });
+  return g;
+}
+function drawModMeter() {
+  if (!modEls) return;
+  const x = core.x;
+  modEls.lfos.forEach((b, l) => { b.style.width = (x.gv_mod_lfo_out(l) / 10).toFixed(1) + '%'; });
+  const on = [];
+  for (let d = 0; d < 16; d++) if (x.gv_mod_dest_on(d)) on.push(d);
+  const sig = on.join(',') + '|' + on.map((d) => x.gv_mod_dest_cc(d) + core.str(x.gv_mod_dest_to(d)) + x.gv_mod_dest_lfo(d)).join(',');
+  if (sig !== modEls.sig) {
+    modEls.sig = sig;
+    modEls.dests.innerHTML = on.length ? on.map((d) => `<div class="mdest" data-d="${d}"><span>${d + 1}: L${x.gv_mod_dest_lfo(d) + 1} ${core.str(x.gv_mod_dest_to(d))} CC ${x.gv_mod_dest_cc(d)}</span><i><b></b></i><em></em></div>`).join('')
+      : '<div class="mnone">NO DESTINATION IS SENDING YET: PICK ONE BELOW AND TICK SENDING</div>';
+  }
+  modEls.dests.querySelectorAll('.mdest').forEach((r) => {
+    const v = x.gv_mod_value(Number(r.dataset.d));
+    r.querySelector('b').style.width = (v / 1.27).toFixed(1) + '%';
+    setTxt(r.querySelector('em'), String(v));
+  });
+  modEls.dests.classList.toggle('off', !x.gv_mod_on());
 }
 
 function buildSlots() {
@@ -629,8 +680,10 @@ function drawInspector() {
   const x = core.x, t = x.gv_sel_track(), i = x.gv_sel_step(), drums = x.gv_type(t) === 1;
   for (const card of CARDS) {
     if (card.track) setTxt(card.head, `T${t + 1}`);
+    if (card.title === 'MOD') setTxt(card.head, x.gv_mod_on() ? `${x.gv_mod_sent()} CC SENT` : 'OFF');
     if (card.step) setTxt(card.head, drums ? `T${t + 1} STEP ${i + 1} ${core.laneName(x.gv_sel_lane())}` : `T${t + 1} STEP ${i + 1}`);
   }
+  drawModMeter();
   const focused = document.activeElement;
   for (const c of controls) {
     const p = core.param(c.id);

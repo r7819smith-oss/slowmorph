@@ -49,6 +49,7 @@ static struct {
     int track, step, lane, slot;
     int xf_op, xf_amt;
     int snap;
+    int lfo, dest;      /* MOD card: the LFO and the destination shown */
     char msg[64];
     HistSnap pre;
     char what[HIST_WHAT + 1];
@@ -364,7 +365,7 @@ EXPORT void gv_roll_click(int t, int i, int note) {
  * handheld changes a value with an engine function that takes a step (+1/-1),
  * the setter passes the difference, so the engine's own rules still apply. */
 enum { K_NUM, K_CHOICE, K_TOGGLE };
-enum { G_SONG, G_TRACK, G_GEN, G_EVOLVE, G_STEP };
+enum { G_SONG, G_TRACK, G_GEN, G_EVOLVE, G_STEP, G_MOD };
 enum {
     /* song */
     P_BPM, P_SWING, P_SCALE, P_ROOT, P_KEYMODE, P_HARM, P_HARM_BARS, P_REALIGN,
@@ -383,6 +384,9 @@ enum {
     P_DLANE, P_DVEL, P_DPROB, P_DRAT, P_DCOND,
     /* track: instrument and style */
     P_ROLE, P_RSTYLE,
+    /* MOD card: the handheld's modulation (mod.h), LFOs sending MIDI CC */
+    P_MOD_ON, P_LFO, P_LWAVE, P_LSYNC, P_LRATE, P_LPHASE, P_LHOLD, P_LSTOPHOLD,
+    P_DEST, P_DON, P_DLFO, P_DTO, P_DCC, P_DLO, P_DHI, P_DINV,
     P_COUNT
 };
 static const int SWELL_BARS[6] = {0, 2, 4, 8, 16, 32};
@@ -408,7 +412,8 @@ static void meta(int id) {
     int drums = tr->type == TRACK_DRUMS;
     P_KIND = K_NUM; P_MIN = 0; P_MAX = 100; P_SHOW = 1;
     const char *n = "";
-    if (id == P_ROLE || id == P_RSTYLE) P_GROUP = G_TRACK;
+    if (id >= P_MOD_ON) P_GROUP = G_MOD;
+    else if (id == P_ROLE || id == P_RSTYLE) P_GROUP = G_TRACK;
     else if (id <= P_REALIGN) P_GROUP = G_SONG;
     else if (id <= P_MORPH) P_GROUP = G_TRACK;
     else if (id <= P_XAMT) P_GROUP = G_GEN;
@@ -474,6 +479,22 @@ static void meta(int id) {
     case P_ROLE: n = "INSTRUMENT"; P_KIND = K_CHOICE; P_MAX = ROLE_COUNT - 1; break;
     case P_RSTYLE: n = "STYLE"; P_KIND = K_CHOICE; P_MAX = style_count() - 1; P_SHOW = ROLE[U.track] != ROLE_ASIS; break;
     case P_DLANE: n = "LANE"; P_KIND = K_CHOICE; P_MAX = SEQ_LANES - 1; P_SHOW = drums; break;
+    case P_MOD_ON: n = "MODULATION ON"; P_KIND = K_TOGGLE; P_MAX = 1; break;
+    case P_LFO: n = "LFO"; P_KIND = K_CHOICE; P_MAX = MOD_LFOS - 1; break;
+    case P_LWAVE: n = "WAVE"; P_KIND = K_CHOICE; P_MAX = WAVE_COUNT - 1; break;
+    case P_LSYNC: n = "SYNC TO TEMPO"; P_KIND = K_TOGGLE; P_MAX = 1; break;
+    case P_LRATE: n = "CYCLE"; P_KIND = K_CHOICE; P_MAX = mod_rate_count(S.mod.lfo[U.lfo].sync) - 1; break;
+    case P_LPHASE: n = "START PHASE %"; P_MAX = 95; break;
+    case P_LHOLD: n = "PAUSED"; P_KIND = K_TOGGLE; P_MAX = 1; break;
+    case P_LSTOPHOLD: n = "PAUSE WHILE STOPPED"; P_KIND = K_TOGGLE; P_MAX = 1; break;
+    case P_DEST: n = "DESTINATION"; P_KIND = K_CHOICE; P_MAX = MOD_DESTS - 1; break;
+    case P_DON: n = "SENDING"; P_KIND = K_TOGGLE; P_MAX = 1; break;
+    case P_DLFO: n = "FROM LFO"; P_KIND = K_CHOICE; P_MAX = MOD_LFOS - 1; break;
+    case P_DTO: n = "SENDS TO"; P_KIND = K_CHOICE; P_MAX = TO_COUNT - 1; break;
+    case P_DCC: n = "CC NUMBER"; P_MAX = 119; break;
+    case P_DLO: n = "LOW"; P_MAX = 127; break;
+    case P_DHI: n = "HIGH"; P_MAX = 127; break;
+    case P_DINV: n = "UPSIDE DOWN"; P_KIND = K_TOGGLE; P_MAX = 1; break;
     case P_DVEL: n = "VELOCITY (0 = NO HIT)"; P_MAX = 127; P_SHOW = drums; break;
     case P_DPROB: n = "CHANCE %"; P_SHOW = drums && tr->drum.vel[U.lane][U.step]; break;
     case P_DRAT: n = "RATCHET"; P_MIN = 1; P_MAX = SEQ_MAX_RATCHET; P_SHOW = drums && tr->drum.vel[U.lane][U.step]; break;
@@ -544,6 +565,22 @@ static int get(int id) {
     case P_DPROB: return d->prob[U.lane][U.step];
     case P_DRAT: return d->rat[U.lane][U.step] < 1 ? 1 : d->rat[U.lane][U.step];
     case P_DCOND: return d->cond[U.lane][U.step];
+    case P_MOD_ON: return S.mod.on;
+    case P_LFO: return U.lfo;
+    case P_LWAVE: return S.mod.lfo[U.lfo].wave;
+    case P_LSYNC: return S.mod.lfo[U.lfo].sync;
+    case P_LRATE: return S.mod.lfo[U.lfo].rate;
+    case P_LPHASE: return S.mod.lfo[U.lfo].phase;
+    case P_LHOLD: return S.mod.lfo[U.lfo].hold;
+    case P_LSTOPHOLD: return S.mod.lfo[U.lfo].stop_hold;
+    case P_DEST: return U.dest;
+    case P_DON: return S.mod.dest[U.dest].on;
+    case P_DLFO: return S.mod.dest[U.dest].lfo;
+    case P_DTO: return S.mod.dest[U.dest].to;
+    case P_DCC: return S.mod.dest[U.dest].cc;
+    case P_DLO: return S.mod.dest[U.dest].lo;
+    case P_DHI: return S.mod.dest[U.dest].hi;
+    case P_DINV: return S.mod.dest[U.dest].inv;
     default: if (id >= P_EVO0 && id <= P_EVO_LAST) return (tr->evo.kinds & EVO_BITS[id - P_EVO0]) != 0;
     }
     return 0;
@@ -635,6 +672,31 @@ static void set(int id, int v) {
     case P_RSTYLE: if (d) { RSTYLE[t] = (uint8_t)v; apply_role(t); } break;
     case P_DRAT: seq_drum_ratchet(s, t, l, i, d); break;
     case P_DCOND: if (tr->drum.vel[l][i]) tr->drum.cond[l][i] = (uint8_t)v; break;
+    case P_MOD_ON: s->mod.on = (uint8_t)v; for (int k = 0; k < MOD_DESTS; k++) mod_touch(&s->mod, k); break;
+    case P_LFO: U.lfo = v; break;
+    case P_LWAVE: s->mod.lfo[U.lfo].wave = (uint8_t)v; break;
+    case P_LSYNC: {
+        ModLfo *lf = &s->mod.lfo[U.lfo];
+        if (d) { lf->sync = (uint8_t)v; lf->rate = (uint8_t)clampi(lf->rate, 0, mod_rate_count(v) - 1); }
+        break;
+    }
+    case P_LRATE: s->mod.lfo[U.lfo].rate = (uint8_t)v; break;
+    case P_LPHASE: s->mod.lfo[U.lfo].phase = (uint8_t)v; break;
+    case P_LHOLD: s->mod.lfo[U.lfo].hold = (uint8_t)v; break;
+    case P_LSTOPHOLD: s->mod.lfo[U.lfo].stop_hold = (uint8_t)v; break;
+    case P_DEST: U.dest = v; break;
+    case P_DON: case P_DLFO: case P_DTO: case P_DCC: case P_DINV: {
+        ModDest *md = &s->mod.dest[U.dest];
+        if (id == P_DON) md->on = (uint8_t)v;
+        else if (id == P_DLFO) md->lfo = (uint8_t)v;
+        else if (id == P_DTO) md->to = (uint8_t)v;
+        else if (id == P_DCC) { if (mod_cc_reserved(v)) { say("THAT CC IS RESERVED: PICK ANOTHER"); break; } md->cc = (uint8_t)v; }
+        else md->inv = (uint8_t)v;
+        mod_touch(&s->mod, U.dest);
+        break;
+    }
+    case P_DLO: mod_set_lo(&s->mod, U.dest, v); mod_touch(&s->mod, U.dest); break;
+    case P_DHI: mod_set_hi(&s->mod, U.dest, v); mod_touch(&s->mod, U.dest); break;
     default: if (id >= P_EVO0 && id <= P_EVO_LAST) { if (v) tr->evo.kinds |= EVO_BITS[id - P_EVO0]; else tr->evo.kinds &= (uint8_t)~EVO_BITS[id - P_EVO0]; } break;
     }
 }
@@ -671,6 +733,16 @@ static void text(int id, int v, char *out) {
     case P_HOLD: if (v) snprintf(out, 24, "+%d STEP%s", v, v > 1 ? "S" : ""); else snprintf(out, 24, "OFF"); break;
     case P_RATCHET: case P_DRAT: if (v > 1) snprintf(out, 24, "x%d", v); else snprintf(out, 24, "OFF"); break;
     case P_COND: case P_DCOND: seq_cond_name(v, tmp); snprintf(out, 24, "%s", tmp); break;
+    case P_LFO: case P_DLFO: snprintf(out, 24, "LFO %d", v + 1); break;
+    case P_LWAVE: snprintf(out, 24, "%s", mod_wave_name(v)); break;
+    case P_LRATE: mod_rate_name(S.mod.lfo[U.lfo].sync, v, tmp, sizeof tmp); snprintf(out, 24, "%s", tmp); break;
+    case P_DEST: {
+        const ModDest *md = &S.mod.dest[v];
+        snprintf(out, 32, "%d: CC %d%s", v + 1, md->cc, md->on ? " (ON)" : "");
+        break;
+    }
+    case P_DTO: mod_to_name(v, tmp, sizeof tmp); snprintf(out, 24, "%s", tmp); break;
+    case P_DCC: { const char *g = mod_gm_cc(v); snprintf(out, 24, "%s", g ? g : ""); break; }
     default: break;
     }
 }
@@ -685,6 +757,19 @@ EXPORT int gv_param_group(void) { return P_GROUP; }
 EXPORT int gv_param_shown(void) { return P_SHOW; }
 EXPORT const char *gv_param_text(int id, int v) { text(id, v, VAL); return VAL; }
 EXPORT void gv_set(int id, int v) { if (id >= 0 && id < P_COUNT) set(id, v); }
+
+/* ---- MOD card: what moves now, for the meters ---- */
+EXPORT int gv_mod_lfo_out(int l) { return (int)(mod_lfo_out(&S.mod, clampi(l, 0, MOD_LFOS - 1)) * 1000); }   /* 0..1000 */
+EXPORT int gv_mod_value(int d) { return mod_value(&S.mod, clampi(d, 0, MOD_DESTS - 1)); }
+EXPORT int gv_mod_dest_on(int d) { return S.mod.dest[clampi(d, 0, MOD_DESTS - 1)].on; }
+EXPORT int gv_mod_dest_lfo(int d) { return S.mod.dest[clampi(d, 0, MOD_DESTS - 1)].lfo; }
+EXPORT int gv_mod_dest_cc(int d) { return S.mod.dest[clampi(d, 0, MOD_DESTS - 1)].cc; }
+EXPORT const char *gv_mod_dest_to(int d) { mod_to_name(S.mod.dest[clampi(d, 0, MOD_DESTS - 1)].to, TXT, sizeof TXT); return TXT; }
+EXPORT int gv_mod_sent(void) { return (int)S.mod.sent; }
+EXPORT int gv_mod_on(void) { return S.mod.on; }
+/* SEND ONCE: the destination's value now, whether or not it is on, so
+ * Ableton's MIDI Map mode can learn it. */
+EXPORT int gv_mod_send_once(void) { return seq_mod_send_once(&S, U.dest); }
 
 /* ---- buttons ---- */
 EXPORT void gv_anchor(int on) {

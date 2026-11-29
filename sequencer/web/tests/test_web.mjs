@@ -140,6 +140,35 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(times.every((x, k) => k === 0 || x >= times[k - 1] - 0.01), 'tempo change: note times only go forward');
 }
 
+// 3d. MOD card: an LFO moves a CC on T1's channel between LOW and HIGH
+{
+  const { core, clock, sent } = await fresh();
+  core.set(P.DEST, 0);
+  core.set(P.DON, 1); core.set(P.DCC, 74); core.set(P.DLO, 20); core.set(P.DHI, 100); core.set(P.DTO, 0);
+  core.set(P.LFO, core.param(P.DLFO).value);
+  core.set(P.LSYNC, 1); core.set(P.LRATE, 4);          // one bar
+  core.set(P.LWAVE, 0);
+  clock.setMode('internal');
+  core.setBpm(120);
+  let now = 0;
+  clock.togglePlay(now);
+  for (; now < 4000; now += 5) clock.pump(now);
+  const ccs = sent.filter((e) => (e.m[0] & 0xF0) === 0xB0 && e.m[1] === 74);
+  ok(ccs.length > 20, `LFO sends CC 74 (${ccs.length} in 4 s)`);
+  ok(ccs.every((e) => e.m[2] >= 20 && e.m[2] <= 100), 'CC stays between LOW and HIGH');
+  ok(Math.max(...ccs.map((e) => e.m[2])) - Math.min(...ccs.map((e) => e.m[2])) > 50, 'and moves across most of it');
+  ok(ccs.every((e) => (e.m[0] & 15) === core.x.gv_channel(0)), `on T1's channel (${(ccs[0].m[0] & 15) + 1})`);
+  ok(core.x.gv_mod_sent() >= ccs.length, 'sent count kept');
+  core.set(P.MOD_ON, 0);
+  sent.length = 0;
+  for (let k = 0; k < 200; k++) clock.pump(now += 5);
+  ok(!sent.some((e) => (e.m[0] & 0xF0) === 0xB0 && e.m[1] === 74), 'MODULATION ON off: no CC');
+  const saved = core.save();
+  ok(/^md 0 1 /m.test(saved), 'destination saved in the pattern file (md line)');
+  core.set(P.MOD_ON, 1);
+  ok(core.x.gv_mod_send_once() >= 1, 'SEND ONCE sends for MIDI Map');
+}
+
 // 4. Song Position Pointer + Continue
 {
   const { core, clock } = await fresh();
