@@ -2119,6 +2119,10 @@ W12. EXPORT MIDI (or click the LOOP pill in the header): BARS 4, ONE FILE
     PER TRACK, DOWNLOAD .MID. Drag each file from Downloads into a clip slot
     of the matching Ableton track: the clip is exactly 4 bars and plays in
     time with the others. LOOP EVERY BARS makes a 999+ bar pattern loop.
+W12b. EXPORT MIDI tick list: tick T1 and T3 only, AS .ZIP, DOWNLOAD: one
+    .zip in Downloads with T1 and T3 as separate .mid files (double-click
+    opens it). ALL / IN USE / NONE set the ticks. Two tracks on the same
+    MIDI channel still come out as two files.
 W13. Live take: Ableton Global Quantization 1 Bar, arm the tracks, press
     Play, press the clip record buttons, then after the LOOP number of bars
     click the clips to play: whole-bar clips that loop in time.
@@ -2130,8 +2134,12 @@ steps x step rate, its chain and the HARMONY progression; REALIGN caps it;
 gv_cycle_bars / gv_cycle_varies in web/genvolve_web.c). EXPORT MIDI plays
 the pattern on a second copy of the core (web/midifile.js), from bar 1 for
 exactly BARS bars, and writes a type 1 .mid (96 ticks a beat, a track per
-MIDI channel, notes still sounding end on the last bar line); with ONE FILE
-PER TRACK each channel gets its own file. Ableton's Start always begins
+Genvolve track, notes still sounding end on the last bar line). Since PR 52
+the panel has a T1-T8 tick list and AS: .ZIP (a stored zip, written in
+midifile.js writeZip), SEPARATE FILES or ONE FILE. renderTracks gives every
+track its own channel on the spare core for the render, so tracks sharing a
+channel come out apart, then puts the real channel back; a ticked muted
+track is exported, and solo is ignored. Ableton's Start always begins
 Genvolve on bar 1 and Song Position keeps it on Ableton's bars, so a live
 take and an exported file line up the same way.
 

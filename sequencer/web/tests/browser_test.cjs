@@ -150,10 +150,21 @@ const fakeMidi = () => {
   const lt = await page.$eval('#loop', (e) => e.textContent);
   ok(/^LOOP 4 BARS/.test(lt), `LOOP EVERY BARS makes it loop every 4 bars (${lt})`);
   await page.fill('#xbars', '2');
-  await page.uncheck('#xsplit');
+  ok(await page.$$eval('#xtracks input', (b) => b.length) === 8, 'T1-T8 tick list');
+  await page.click('#xall');
+  await page.selectOption('#xmode', 'one');
   const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#xgo')]);
   const mid = fs.readFileSync(await dl.path());
-  ok(/\.mid$/.test(dl.suggestedFilename()) && mid.slice(0, 4).toString() === 'MThd' && mid.length > 40, `downloads ${dl.suggestedFilename()} (${mid.length} bytes)`);
+  ok(/\.mid$/.test(dl.suggestedFilename()) && mid.slice(0, 4).toString() === 'MThd' && mid.readUInt16BE(10) === 9, `one file with 8 tracks + tempo: ${dl.suggestedFilename()} (${mid.length} bytes)`);
+  await page.click('#xnone');
+  await page.locator('#xtracks input').nth(0).check();
+  await page.locator('#xtracks input').nth(2).check();
+  await page.selectOption('#xmode', 'zip');
+  const [dz] = await Promise.all([page.waitForEvent('download'), page.click('#xgo')]);
+  const zip = fs.readFileSync(await dz.path());
+  const names = [];
+  for (let p = 0; p + 30 < zip.length && zip.readUInt32LE(p) === 0x04034b50;) { const n = zip.readUInt16LE(26 + p), len = zip.readUInt32LE(18 + p); names.push(zip.slice(p + 30, p + 30 + n).toString()); p += 30 + n + len; }
+  ok(/\.zip$/.test(dz.suggestedFilename()) && names.length === 2 && /^T1 /.test(names[0]) && /^T3 /.test(names[1]), `zip of the ticked tracks: ${names.join(', ')}`);
   await page.click('#xclose');
 
   // saved in the browser across a reload

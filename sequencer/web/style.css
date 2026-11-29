@@ -112,3 +112,4 @@ body { padding-bottom: 46px; }
 .xrow input[type=number] { width: 64px; background: #0b0c12; border: 1px solid var(--line); border-radius: 4px; padding: 2px 4px; color: var(--on2); text-align: right; }
 .xport .go { color: var(--cur); border-color: #2f5f6a; }
 #loop { cursor: pointer; color: var(--on2); }
+.xtrk { display: inline-flex; align-items: center; gap: 4px; min-width: 210px; color: var(--text); font-size: 12px; }
