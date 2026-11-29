@@ -191,25 +191,45 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(eh === 5, `euclid lane with 5 hits (${eh})`);
 }
 
-// NEW FROM STYLE fills all 8 tracks: T1-T4 the style's parts, T5-T8 its other
-// instruments (the Ableton starter pack's first setup follows this)
+// NEW FROM STYLE fills all 8 tracks: the style's parts and its other
+// instruments, drums on T1 and PERC on T5 (the Ableton starter pack's first
+// setup follows this)
 {
   const core = await loadCore(wasm);
   const styles = core.styles(), x = core.x;
   x.gv_set_style(styles.indexOf('DUB TECHNO'));
   x.gv_new_from_style();
   const R = { ASIS: 0, DRUMS: 1, BASS: 2, PADS: 3, SYNTH: 4, ARP: 7, PERC: 9 };
-  ok([0, 1, 2, 3].every(t => x.gv_role(t) === R.ASIS), 'T1-T4 are the style parts (AS MADE)');
-  ok(x.gv_role(4) === R.PADS && x.gv_role(5) === R.PERC && x.gv_role(6) === R.SYNTH && x.gv_role(7) === R.ARP,
-     'DUB TECHNO T5-T8: PADS PERC SYNTH ARP');
-  ok(x.gv_type(5) === 1, 'T6 PERC is a drum track');
+  ok([0, 1, 2, 3].every(t => x.gv_role(t) === R.ASIS), 'DUB TECHNO T1-T4 are the style parts (AS MADE)');
+  ok(x.gv_role(4) === R.PERC && x.gv_role(5) === R.PADS && x.gv_role(6) === R.SYNTH && x.gv_role(7) === R.ARP,
+     'DUB TECHNO T5-T8: PERC PADS SYNTH ARP');
+  ok(x.gv_type(4) === 1, 'T5 PERC is a drum track');
   ok([4, 5, 6, 7].every(t => styles[x.gv_role_style(t)] === 'DUB TECHNO'), 'T5-T8 play in DUB TECHNO');
+  let t1 = 0;
+  for (let i = 0; i < x.gv_len(0); i++) t1 += x.gv_step_on(0, i) && x.gv_step_note(0, i) === 36 ? 1 : 0;
+  ok(t1 > 0, `DUB TECHNO T1 is the DRUMS part: kicks on note 36 (${t1})`);
   let hits = 0;
   for (let t = 4; t < 8; t++) for (let i = 0; i < x.gv_len(t); i++) hits += x.gv_step_on(t, i) ? 1 : 0;
   ok(hits > 0, `T5-T8 have patterns (${hits} steps)`);
   x.gv_set_style(styles.indexOf('AMBIENT'));
   x.gv_new_from_style();
-  ok(x.gv_role(5) === R.PADS && styles[x.gv_role_style(5)] === 'DRONE', 'AMBIENT T6 is PADS / DRONE');
+  ok(x.gv_role(4) === R.PERC && x.gv_role(6) === R.PADS && styles[x.gv_role_style(6)] === 'DRONE',
+     'AMBIENT T5 PERC, T7 PADS / DRONE');
+  x.gv_set_style(styles.indexOf('MELODIC'));
+  x.gv_new_from_style();
+  ok(x.gv_role(0) === R.DRUMS && x.gv_role(4) === R.ASIS, 'MELODIC: DRUMS on T1, the ANSWER part on T5');
+  // every genre: an extra PERC is always T5, an extra DRUMS always T1
+  let bad = [];
+  for (const name of styles) {
+    if (name === 'BLANK') continue;
+    x.gv_set_style(styles.indexOf(name));
+    x.gv_new_from_style();
+    for (let t = 0; t < 8; t++) {
+      if (x.gv_role(t) === R.PERC && t !== 4) bad.push(`${name} PERC on T${t + 1}`);
+      if (x.gv_role(t) === R.DRUMS && t !== 0) bad.push(`${name} DRUMS on T${t + 1}`);
+    }
+  }
+  ok(!bad.length, `drums T1, PERC T5 in every genre ${bad.join(', ')}`);
 }
 
 // instrument + style per track, FUNK, piano roll clicks

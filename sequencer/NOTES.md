@@ -2213,9 +2213,18 @@ i.e. Operator/Zap Kick.adv"):
   Kit has claves C#1, cabasa F#1, bongo A1, tambourine C#2: the PERC lanes.
 - Techno T1/T2 are the KICK and HATS parts (one note each, A0 and G2):
   Operator Zapp Kick and Analog HiHat Bleep play any note, so no pad moving.
-W16. Browser NEW FROM STYLE in DUB TECHNO: T5 PADS, T6 PERC (drum grid,
-    shaker/rim/conga/bell lanes), T7 SYNTH, T8 ARP all play; matches setup 1
-    of the starter pack. Lock a track first: it stays.
+Fourth pass (Roy, 2026-11-29: "Drums being always track 1 and perc track 5
+... consistent between the cheat sheet and genvolve's genres"): `style_band()`
+(gen.c) places the 8 (4 parts + 4 extras) for browser NEW FROM STYLE: the
+DRUMS part (or an extra DRUMS, MELODIC) on T1, the extra PERC on T5, the rest
+in their order (parts, then extras). Genres with neither keep their order
+(TECHNO: KICK T1, HATS T2, PERC T5; AMBIENT/DRONE: no drums, PERC T5).
+`band.slots()` mirrors it and make_pack.py uses it; presets.py lists setup 1
+in band order (parts, then extras), not track order. The handheld's
+NEW FROM STYLE is unchanged (FM1 drums stay on T4 / ch 4).
+W16. Browser NEW FROM STYLE in DUB TECHNO: T1 DRUMS part, T5 PERC (drum grid,
+    shaker/rim/conga/bell lanes), T6 PADS, T7 SYNTH, T8 ARP all play; matches
+    setup 1 of the starter pack. Lock a track first: it stays.
 
 ## Testing without hardware
 
