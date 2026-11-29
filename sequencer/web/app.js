@@ -9,7 +9,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', folded: [], cardsH: 0, view: 'edit' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', folded: [], cardsH: 0, view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -20,6 +20,7 @@ function readPrefs() {
       if (typeof v.keysIn === 'string') p.keysIn = v.keysIn;
       if (['play', 'record', 'transpose', 'key'].includes(v.keysMode)) p.keysMode = v.keysMode;
       if (['vel', 'prob', 'cc'].includes(v.lane)) p.lane = v.lane;
+      if (['all', 'scale', 'chord'].includes(v.rollLock)) p.rollLock = v.rollLock;
       if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
       if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
       if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
@@ -662,6 +663,26 @@ function drawArrange() {
 // ---------------------------------------------------------------- piano roll
 const ROLL_ROWS = 25;   // two octaves and one note
 let rollTop = 72, rollTrack = -1;
+// the note on each row: every note (ALL), or only the scale's (SCALE, CHORD)
+const rowNotes = new Array(ROLL_ROWS).fill(0), lockCt = new Array(ROLL_ROWS).fill(false);
+function computeRows() {
+  const x = core.x, lock = prefs.rollLock;
+  let n = rollTop;
+  for (let r = 0; r < ROLL_ROWS; r++) {
+    if (lock !== 'all') while (n > 0 && !x.gv_in_scale(n)) n--;
+    rowNotes[r] = Math.max(0, n);
+    n--;
+  }
+}
+// CHORD: a click on a row that is not a chord tone takes the nearest one
+function lockNote(note) {
+  if (prefs.rollLock !== 'chord') return note;
+  for (let d = 0; d < 12; d++) {
+    if (core.x.gv_chord_tone(note - d)) return note - d;
+    if (core.x.gv_chord_tone(note + d)) return note + d;
+  }
+  return note;
+}
 const rollKeys = [], rollCells = [];
 const BLACK = [1, 3, 6, 8, 10];
 
@@ -675,7 +696,7 @@ function buildRoll() {
     key.dataset.help = 'A note. Click it to hear it.';
     key.addEventListener('click', () => {
       const t = core.x.gv_sel_track();
-      core.x.gv_audition_note(t, rollTop - r);
+      core.x.gv_audition_note(t, rowNotes[r]);
       clock.flush(performance.now());
     });
     row.appendChild(key);
@@ -688,7 +709,7 @@ function buildRoll() {
         const t = core.x.gv_sel_track();
         if (i >= core.x.gv_len(t)) return;
         if (e.shiftKey) { core.x.gv_select(t, i, core.x.gv_sel_lane()); return; }
-        edit(() => core.x.gv_roll_click(t, i, rollTop - r));
+        edit(() => core.x.gv_roll_click(t, i, lockNote(rowNotes[r])));
       });
       c.addEventListener('contextmenu', (e) => { e.preventDefault(); const t = core.x.gv_sel_track(); core.x.gv_select(t, i, core.x.gv_sel_lane()); });
       row.appendChild(c);
@@ -698,6 +719,8 @@ function buildRoll() {
     row.dataset.help = 'Piano roll. Click a square to put the step on that note (click it again to switch it off). On a POLY track clicks add and remove chord notes. Shift-click selects the step. Dim rows are outside the scale.';
     g.appendChild(row);
   }
+  $('rolllock').value = prefs.rollLock;
+  $('rolllock').onchange = () => { prefs.rollLock = $('rolllock').value; savePrefs(); fitRoll(core.x.gv_sel_track()); };
   $('rollup').onclick = () => { rollTop = Math.min(127, rollTop + 12); centreRoll(); };
   $('rolldown').onclick = () => { rollTop = Math.max(ROLL_ROWS - 1, rollTop - 12); centreRoll(); };
   $('rollfit').onclick = () => fitRoll(core.x.gv_sel_track());
@@ -709,7 +732,13 @@ function fitRoll(t) {
   let lo = 999, hi = -1;
   for (let i = 0; i < x.gv_len(t); i++) if (x.gv_step_on(t, i)) { const n = x.gv_step_note(t, i); lo = Math.min(lo, n); hi = Math.max(hi, n + 7); }
   if (hi < 0) { lo = x.gv_base(t); hi = lo + 12 * x.gv_span(t); }
-  rollTop = Math.max(ROLL_ROWS - 1, Math.min(127, Math.round((lo + hi) / 2) + 12));
+  const mid = Math.round((lo + hi) / 2);
+  rollTop = Math.max(ROLL_ROWS - 1, Math.min(127, mid + 12));
+  if (prefs.rollLock !== 'all') {   // half the rows above the middle, in scale notes
+    let n = mid, k = 0;
+    while (n < 127 && k < ROLL_ROWS >> 1) { n++; if (x.gv_in_scale(n)) k++; }
+    rollTop = n;
+  }
   centreRoll();
 }
 
@@ -730,16 +759,20 @@ function drawRoll() {
   if (t !== rollTrack) { rollTrack = t; fitRoll(t); }
   setTxt($('rolltitle'), `PIANO ROLL T${t + 1} (CH${x.gv_channel(t) + 1}, ${x.gv_poly(t) ? 'POLY: CLICKS ADD CHORD NOTES' : 'MONO'})`);
   const len = x.gv_len(t), ph = x.gv_playhead(t), ss = x.gv_sel_step();
+  computeRows();
+  if (prefs.rollLock === 'chord') setTxt($('rolltitle'), $('rolltitle').textContent + ` . CHORD ${core.str(x.gv_chord_roman())}`);
   const holdLeft = new Array(ROLL_ROWS).fill(0);
   for (let r = 0; r < ROLL_ROWS; r++) {
-    const note = rollTop - r, pc = ((note % 12) + 12) % 12, oos = !x.gv_in_scale(note);
-    setCls(rollKeys[r], 'pkey' + (BLACK.includes(pc) ? ' black' : '') + (oos ? ' oos' : '') + (pc === 0 ? ' c' : ''));
+    const note = rowNotes[r], pc = ((note % 12) + 12) % 12, oos = !x.gv_in_scale(note);
+    const ct = prefs.rollLock === 'chord' && x.gv_chord_tone(note);
+    setCls(rollKeys[r], 'pkey' + (BLACK.includes(pc) ? ' black' : '') + (oos ? ' oos' : '') + (pc === 0 ? ' c' : '') + (ct ? ' ct' : ''));
     setTxt(rollKeys[r], `${core.noteName(note)}  ${note}`);
   }
+  for (let r = 0; r < ROLL_ROWS; r++) lockCt[r] = prefs.rollLock === 'chord' && x.gv_chord_tone(rowNotes[r]);
   for (let i = 0; i < STEPS; i++) {
     const on = i < len && x.gv_step_on(t, i), main = on ? x.gv_step_note(t, i) : -1, hold = on ? x.gv_step_hold(t, i) : 0;
     for (let r = 0; r < ROLL_ROWS; r++) {
-      const note = rollTop - r;
+      const note = rowNotes[r];
       let cls = 'pc' + (i % 4 === 0 ? ' beat' : '');
       if (i >= len) cls += ' out';
       else {
@@ -747,7 +780,7 @@ function drawRoll() {
         if (has === 2) { cls += ' on'; holdLeft[r] = hold; }
         else if (has === 1) { cls += ' chord'; holdLeft[r] = hold; }
         else if (holdLeft[r] > 0 && !on) { cls += ' held'; holdLeft[r]--; }
-        else { if (holdLeft[r] > 0) holdLeft[r] = 0; if (!x.gv_in_scale(note)) cls += ' oos'; }
+        else { if (holdLeft[r] > 0) holdLeft[r] = 0; if (!x.gv_in_scale(note)) cls += ' oos'; else if (lockCt[r]) cls += ' ct'; }
         if (i === ph) cls += ' ph';
         if (i === ss) cls += ' sel';
       }

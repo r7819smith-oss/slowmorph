@@ -252,6 +252,21 @@ const fakeMidi = () => {
     await page.click('#ccclear');
     ok(await page.evaluate(() => window.genvolve.core.x.gv_cc_val(1, 0) === -1), 'CLEAR takes the values off');
     await page.selectOption('#lanesel', 'vel');
+    // SCALE ONLY: every row in the scale; CHORD TONES: a click lands on a chord note
+    await page.selectOption('#rolllock', 'scale');
+    await page.waitForTimeout(150);
+    const rows = await page.$$eval('#rollgrid .pkey', (k) => k.map((e) => +e.textContent.trim().split(/\s+/).pop()));
+    ok(await page.evaluate((r) => r.every((n) => window.genvolve.core.x.gv_in_scale(n)), rows), `SCALE ONLY: ${rows.length} rows, all in the scale`);
+    await page.selectOption('#rolllock', 'chord');
+    await page.waitForTimeout(150);
+    const r2 = await page.$$eval('#rollgrid .pkey', (k) => k.map((e) => ({ n: +e.textContent.trim().split(/\s+/).pop(), ct: e.classList.contains('ct') })));
+    const k = r2.findIndex((r) => !r.ct);
+    await page.evaluate(() => { const x = window.genvolve.core.x; if (x.gv_step_on(1, 9)) x.gv_toggle(1, 9); });
+    await page.locator('#rollgrid .prow').nth(k).locator('.pc').nth(9).click();
+    const put = await page.evaluate(() => [window.genvolve.core.x.gv_step_on(1, 9), window.genvolve.core.x.gv_step_note(1, 9), window.genvolve.core.x.gv_chord_tone(window.genvolve.core.x.gv_step_note(1, 9))]);
+    ok(put[0] && put[2] && put[1] !== r2[k].n, `CHORD TONES: a click on ${r2[k].n} writes chord note ${put[1]}`);
+    await page.click('#undo');
+    await page.selectOption('#rolllock', 'all');
   } else ok(false, 'piano roll shown for T2');
 
   // VARIATION on the LIVE tab: A/B flips keep each version; MUTATE; AUTO FILL

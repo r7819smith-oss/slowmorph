@@ -653,5 +653,17 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(bad, 'a cut-off or foreign link is refused');
 }
 
+// CHORD LOCK: chord tones of the chord now
+{
+  const core = await loadCore(wasm), x = core.x;
+  const pm = core.param(P.SCALE);
+  let maj = -1;
+  for (let v = pm.min; v <= pm.max; v++) if (core.text(P.SCALE, v) === 'MAJOR') maj = v;
+  core.set(P.KEYMODE, 0); core.set(P.SCALE, maj); core.set(P.ROOT, 0); core.set(P.HARM, 0);
+  const tones = [60, 61, 62, 63, 64, 65, 66, 67, 69, 71, 72].filter((n) => x.gv_chord_tone(n));
+  ok(maj >= 0 && tones.join() === '60,64,67,72', `C major, HARMONY off: chord I = C E G (${tones})`);
+  ok(core.str(x.gv_chord_roman()) === 'I', 'chord shown as I');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
