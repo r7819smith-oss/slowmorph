@@ -67,6 +67,13 @@ export async function loadCore(source) {
   return new Core(x);
 }
 
+// a seed phrase (word or number) -> 32 bits: FNV-1a of the trimmed, upper-case text
+export function seedOf(phrase) {
+  let h = 0x811C9DC5;
+  for (const b of new TextEncoder().encode(String(phrase).trim().toUpperCase())) { h ^= b; h = Math.imul(h, 0x01000193) >>> 0; }
+  return h >>> 0;
+}
+
 // Another core from the same module, e.g. to render a MIDI file without
 // disturbing the one that is playing.
 export function spareCore() { return loadCore(lastModule); }

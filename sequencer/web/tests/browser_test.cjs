@@ -321,6 +321,19 @@ const fakeMidi = () => {
   await page.dblclick('#cardsbar');
   ok(Math.abs((await cardsH()) - h0) < 6, 'double-click: the usual split again');
 
+  // SEED: the same word rebuilds the same set
+  await page.fill('#seed', 'heron');
+  await page.click('#seedgo');
+  const s1 = await page.evaluate(() => window.genvolve.core.save());
+  await page.fill('#seed', 'otter');
+  await page.press('#seed', 'Enter');
+  const s2 = await page.evaluate(() => window.genvolve.core.save());
+  await page.fill('#seed', 'HERON');
+  await page.click('#seedgo');
+  const s3 = await page.evaluate(() => window.genvolve.core.save());
+  ok(s1 === s3 && s1 !== s2, 'SEED: heron, otter, heron again gives the first set back');
+  ok(await page.$$eval('#seeds option', (o) => o.map((e) => e.value).join()) === 'HERON,OTTER', 'recent seeds offered');
+
   // SHARE: a link with the whole set opens it in another browser; theirs is kept
   await page.click('#sharebtn');
   await page.waitForFunction(() => document.getElementById('sharelink').value.includes('#set='));

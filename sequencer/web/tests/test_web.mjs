@@ -3,7 +3,7 @@
 // (after sh web/build.sh).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { loadCore, P, PARAMS, KIND, TRACKS } from '../core.js';
+import { loadCore, seedOf, P, PARAMS, KIND, TRACKS } from '../core.js';
 import { Clock } from '../clock.js';
 import { encodeSet, decodeSet, setLink } from '../share.js';
 import { renderBars, renderTracks, renderSong, renderScene, storedScenes, writeMidi, writeZip, channelNames } from '../midifile.js';
@@ -663,6 +663,21 @@ const MS_CLOCK = 60000 / (120 * 24);
   const tones = [60, 61, 62, 63, 64, 65, 66, 67, 69, 71, 72].filter((n) => x.gv_chord_tone(n));
   ok(maj >= 0 && tones.join() === '60,64,67,72', `C major, HARMONY off: chord I = C E G (${tones})`);
   ok(core.str(x.gv_chord_roman()) === 'I', 'chord shown as I');
+}
+
+// SEED: the same word and STYLE always rebuild the same set
+{
+  const a = await loadCore(wasm), b = await loadCore(wasm);
+  // b has a different history first
+  b.x.gv_new_from_style(); b.x.gv_roll(2); for (let k = 0; k < 500; k++) b.x.gv_tick();
+  b.x.gv_stop();
+  for (const c of [a, b]) c.x.gv_set_style(a.x.gv_style());
+  a.x.gv_new_from_seed(seedOf('heron')); b.x.gv_new_from_seed(seedOf('  Heron '));
+  const body = (c) => c.save().split('\n').filter((l) => !/^(bpm|gs) /.test(l) || true).join('\n');
+  ok(body(a) === body(b), 'same seed, same STYLE: the same set, whatever came before');
+  a.x.gv_new_from_seed(seedOf('otter'));
+  ok(body(a) !== body(b), 'another seed: another set');
+  ok(seedOf('42') !== seedOf('43') && seedOf('x') === seedOf(' X '), 'seed words: case and spaces do not matter');
 }
 
 console.log(`${passes} passed, ${fails} failed`);

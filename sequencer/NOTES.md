@@ -2435,6 +2435,19 @@ note is the chord's root, third or fifth (HARMONY's chord now, I when it is
 off); CHORD TONES clicks go to the nearest such note. Page only: nothing in
 the pattern changes.
 
+W28. Seed phrases (PR 66): STYLE AMBIENT, type HERON in SEED (right of the
+    NOTES / LIVE / ARRANGE tabs), NEW FROM SEED. Write down a few notes of
+    what T1 plays. Type OTTER, NEW FROM SEED: a different set. HERON again
+    (or pick it from the list under the box): exactly the first set back,
+    even after a reload. Same seed in another STYLE: another set.
+
+Seed phrases (PR 66): seedOf (core.js) is FNV-1a of the trimmed, upper-case
+word. gv_new_from_seed resets every unlocked track to the defaults (keeping
+channel, mute, solo and the stored slots, so scenes stay), sets S.rng and
+each track's generator state from the seed, then runs NEW FROM STYLE, so
+nothing from before changes the result. The last 12 seeds are kept in the
+page's preferences.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

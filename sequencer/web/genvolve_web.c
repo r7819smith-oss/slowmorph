@@ -302,6 +302,35 @@ EXPORT void gv_new_from_style(void) {
     snprintf(U.msg, sizeof U.msg, "NEW %s PATTERNS", style_name(S.style));
 }
 
+/* NEW FROM SEED: NEW FROM STYLE with the randomness started from `seed`
+ * (the page hashes a word or number), so the same seed and STYLE always
+ * give the same set. */
+EXPORT void gv_new_from_seed(uint32_t seed) {
+    uint32_t x = seed ? seed : 0x9E3779B9u;
+    /* unlocked tracks start from the defaults, so nothing from before leaks in */
+    static Seq fresh;
+    seq_init(&fresh, send_cb, NULL);
+    for (int t = 0; t < SEQ_TRACKS; t++) {
+        if (S.track[t].locked) continue;
+        seq_track_release(&S, t);
+        uint8_t ch = S.track[t].channel, mute = S.track[t].mute, solo = S.track[t].solo;
+        memcpy(fresh.track[t].slot, S.track[t].slot, sizeof fresh.track[t].slot);   /* scenes stay */
+        S.track[t] = fresh.track[t];
+        S.track[t].channel = ch;
+        S.track[t].mute = mute;
+        S.track[t].solo = solo;
+        ROLE[t] = ROLE_ASIS;
+    }
+    S.rng = x;
+    for (int t = 0; t < SEQ_TRACKS; t++) {
+        x ^= x << 13; x ^= x >> 17; x ^= x << 5;
+        S.track[t].gen.state = x ? x : 1;
+    }
+    for (int i = 0; i < 4; i++) seq_rand(&S);
+    gv_new_from_style();
+    snprintf(U.what, sizeof U.what, "NEW FROM SEED");
+}
+
 /* A new pattern on track t for its role and style. */
 static void apply_role(int t) {
     int role = ROLE[t], sty = RSTYLE[t] < STYLE_COUNT ? RSTYLE[t] : 0;

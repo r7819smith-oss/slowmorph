@@ -1,7 +1,7 @@
 // Genvolve in the browser: the page. The music logic is the handheld's own C
 // code (genvolve.wasm, see core.js); this file draws it, takes the clicks and
 // talks Web MIDI.
-import { loadCore, spareCore, P, KIND, TRACKS, STEPS, LANES } from './core.js';
+import { loadCore, spareCore, seedOf, P, KIND, TRACKS, STEPS, LANES } from './core.js';
 import { SET_PREFIX, decodeSet, setLink } from './share.js';
 import { renderTracks, renderSong, renderScene, storedScenes, songBars, writeMidi, writeZip, trackName } from './midifile.js';
 import { Clock } from './clock.js';
@@ -9,7 +9,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', folded: [], cardsH: 0, view: 'edit' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', seeds: [], folded: [], cardsH: 0, view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -21,6 +21,7 @@ function readPrefs() {
       if (['play', 'record', 'transpose', 'key'].includes(v.keysMode)) p.keysMode = v.keysMode;
       if (['vel', 'prob', 'cc'].includes(v.lane)) p.lane = v.lane;
       if (['all', 'scale', 'chord'].includes(v.rollLock)) p.rollLock = v.rollLock;
+      if (Array.isArray(v.seeds)) p.seeds = v.seeds.filter((x) => typeof x === 'string').slice(0, 12);
       if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
       if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
       if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
@@ -1257,6 +1258,20 @@ function wire() {
     if (!confirmTwice('newstyle', 'CLICK AGAIN TO REPLACE THE TRACKS (UNDO BRINGS THEM BACK)')) return;
     edit(() => core.x.gv_new_from_style());
   };
+  const fillSeeds = () => { $('seeds').innerHTML = ''; for (const w of prefs.seeds) $('seeds').appendChild(new Option(w)); };
+  fillSeeds();
+  const seedGo = () => {
+    const w = $('seed').value.trim().toUpperCase();
+    if (!w) { say('TYPE A SEED FIRST: ANY WORD OR NUMBER'); return; }
+    edit(() => core.x.gv_new_from_seed(seedOf(w)));
+    clock.applySync();
+    prefs.seeds = [w, ...prefs.seeds.filter((x) => x !== w)].slice(0, 12);
+    savePrefs();
+    fillSeeds();
+    say(`NEW ${core.styles()[core.x.gv_style()] || ""} SET FROM SEED ${w}: THE SAME SEED AND STYLE ALWAYS GIVE IT AGAIN`);
+  };
+  $('seedgo').onclick = seedGo;
+  $('seed').onkeydown = (e) => { if (e.key === 'Enter') seedGo(); };
   $('undo').onclick = () => edit(() => core.x.gv_undo());
   $('redo').onclick = () => edit(() => core.x.gv_redo());
   $('panic').onclick = () => { core.panic(); clock.flush(performance.now()); say('ALL NOTES OFF'); };
