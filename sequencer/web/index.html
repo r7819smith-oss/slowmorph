@@ -107,6 +107,14 @@
       <label data-help="How long after the call the answer comes. It only plays in the call's gaps, so the two take turns.">AFTER <select id="crafter"><option value="0">HALF THE PATTERN</option><option value="1">A BAR</option><option value="2">TWO BEATS</option><option value="3">A BEAT</option></select></label>
       <button id="crgo" data-help="Write the answer into the answering track (its length and step rate become the call's).">WRITE THE ANSWER</button>
     </div>
+    <div class="xrow lvbar vary">
+      <b class="vhead">GROOVE</b>
+      <select id="grtmpl" data-help="A feel for the timing and the velocities. MPC: every second step late, like an MPC's swing (54% is light, 66% is heavy). LAID BACK / PUSHED: a little behind or ahead of the beat. HUMAN: small random pushes and pulls. DRUNK: big ones. ACCENTS: strong beats, soft off-beats. FLAT: every offset back to 0.">
+        <option value="0">MPC 54%</option><option value="1" selected>MPC 58%</option><option value="2">MPC 62%</option><option value="3">MPC 66%</option><option value="4">LAID BACK</option><option value="5">PUSHED</option><option value="6">HUMAN</option><option value="7">DRUNK</option><option value="8">ACCENTS</option><option value="9">FLAT</option></select>
+      <label data-help="How much of the feel: 100% is the full template.">AMOUNT <input type="number" id="gramt" min="0" max="100" value="100">%</label>
+      <select id="grwho" data-help="The selected track, or every track in use. Drum tracks take the velocity part (their timing follows SWING)."><option value="sel">SELECTED TRACK</option><option value="all">ALL TRACKS</option></select>
+      <button id="grgo" data-help="Write the feel into the steps' OFFSET and velocity (the STEP card shows them). UNDO takes it back.">APPLY</button>
+    </div>
   </section>
   <section id="arrange" class="drums fold-body" hidden>
     <div class="xrow lvbar"><label data-help="Play the arrangement: Start (in Ableton or here) begins at section 1 and moves on by itself."><input type="checkbox" id="arron"> ARRANGE ON</label>
@@ -182,6 +190,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Groove (LIVE tab):</b> MPC swing, LAID BACK, PUSHED, HUMAN, DRUNK or ACCENTS written into a track's timing and velocities; FLAT puts the timing straight again.</li>
     <li><b>Call and response (LIVE tab):</b> one track answers another: the call's phrase comes back later, in its gaps, as an echo, a third up or down, upside down or an octave up.</li>
     <li><b>Morph (LIVE tab):</b> MORPH glides every track (or one) to a stored scene over 2-32 bars, a share of the steps each bar. TEMPO GLIDE moves the tempo bar by bar, with Genvolve as the clock.</li>
     <li><b>Seeds:</b> type any word or number in SEED and press NEW FROM SEED: a whole new set in the STYLE. The same word and STYLE always give the same set back, so write the good ones down.</li>

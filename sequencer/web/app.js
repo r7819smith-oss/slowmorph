@@ -570,6 +570,13 @@ function buildLive() {
     edit(() => { n = x.gv_respond(a, b, Number($('crhow').value), Number($('crafter').value)); });
     if (n === 0) say(`T${a + 1} HAS NO GAPS FOR AN ANSWER (OR NO NOTES): THIN IT OUT FIRST`);
   };
+  $('grgo').onclick = () => {
+    const x = core.x, all = $('grwho').value === 'all', t = x.gv_sel_track();
+    const amt = Math.max(0, Math.min(100, parseInt($('gramt').value, 10) || 0));
+    if (!all && x.gv_locked(t)) { say(`T${t + 1} IS LOCKED`); return; }
+    edit(() => x.gv_groove(all ? -1 : t, Number($('grtmpl').value), amt));
+    say(`${$('grtmpl').selectedOptions[0].textContent} ON ${all ? 'EVERY TRACK' : 'T' + (t + 1)}${amt < 100 ? ` AT ${amt}%` : ''} (UNDO TAKES IT BACK)`);
+  };
   $('glgo').onclick = () => {
     const x = core.x;
     if (x.gv_bpm_glide_left()) { x.gv_bpm_glide(0, 0); say('TEMPO GLIDE STOPPED'); return; }

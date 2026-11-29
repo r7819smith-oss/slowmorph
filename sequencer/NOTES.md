@@ -2477,6 +2477,19 @@ degrees), mirrored round the call's first note, or an octave up; dst takes
 src's length and step rate. A one-off write, so it can be edited after;
 locked steps stay. Page only.
 
+W31. Groove (PR 69), LIVE tab GROOVE row: a hi-hat or arp track playing
+    every 16th, SELECTED TRACK, MPC 62%, APPLY: every second 16th comes late,
+    a swung feel (the STEP card's OFFSET shows +6 on steps 2, 4, ...). FLAT
+    takes it out. HUMAN and DRUNK on ALL TRACKS: looser each time you press
+    it. ACCENTS: beats louder, off-beats softer. UNDO takes each back.
+
+Groove (PR 69): gv_groove writes a feel into SeqStep.nudge (OFFSET, ticks,
++-11) and velocity: MPC 54/58/62/66% = every second step 2/4/6/8 ticks late
+(of 24 for a 1/16), LAID BACK +3/+5, PUSHED -2/-4, HUMAN +-2 ticks +-8 vel
+at random, DRUNK +-8 / +-20, ACCENTS +18 on beats, -14 off-beats, FLAT all
+offsets 0; AMOUNT scales it. Drum hits have no offset, so drum tracks take
+the velocity part only (SWING moves them).
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

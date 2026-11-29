@@ -480,6 +480,53 @@ EXPORT int gv_respond(int src, int dst, int how, int after) {
     return n;
 }
 
+/* ---- GROOVE (LIVE tab): timing and velocity feels written into a track ----
+ * tmpl: 0 MPC 54%, 1 MPC 58%, 2 MPC 62%, 3 MPC 66% (every second step late,
+ * as the MPC's swing), 4 LAID BACK, 5 PUSHED, 6 HUMAN (a little of both at
+ * random), 7 DRUNK (a lot), 8 ACCENTS (strong beats, soft off-beats), 9 FLAT
+ * (all offsets 0, velocities kept). amount 0..100 scales it. Note steps get
+ * OFFSET and velocity; drum hits only velocity (they have no offset).
+ * t < 0: every track in use. Locked tracks and steps stay. */
+static int rnd(int n) { return n > 0 ? (int)(seq_rand(&S) % (uint32_t)(2 * n + 1)) - n : 0; }
+static void groove_track(int t, int tmpl, int amount) {
+    SeqTrack *tr = &S.track[t];
+    int len = tr->len;
+    for (int i = 0; i < len; i++) {
+        int odd = i & 1, beat = i % 4 == 0;
+        int dn = 0, dv = 0;
+        switch (tmpl) {
+        case 0: case 1: case 2: case 3: { static const int late[4] = {2, 4, 6, 8}; dn = odd ? late[tmpl] : 0; break; }
+        case 4: dn = odd ? 5 : 3; break;
+        case 5: dn = odd ? -4 : -2; break;
+        case 6: dn = rnd(2); dv = rnd(8); break;
+        case 7: dn = rnd(8); dv = rnd(20); break;
+        case 8: dv = beat ? 18 : odd ? -14 : 0; break;
+        default: break;
+        }
+        dn = dn * amount / 100;
+        dv = dv * amount / 100;
+        if (tr->type == TRACK_DRUMS) {
+            for (int l = 0; l < SEQ_LANES; l++) {
+                uint8_t *v = &tr->drum.vel[l][i];
+                if (*v && tmpl != 9 && !(tr->drum_step_lock & (1u << i))) *v = (uint8_t)clampi(*v + dv, 1, 127);
+            }
+            continue;
+        }
+        SeqStep *st = &tr->step[i];
+        if (st->lock) continue;
+        st->nudge = (int8_t)(tmpl == 9 ? 0 : clampi(dn, -SEQ_MAX_NUDGE, SEQ_MAX_NUDGE));
+        if (st->on && dv) st->vel = (uint8_t)clampi(st->vel + dv, 1, 127);
+    }
+}
+EXPORT void gv_groove(int t, int tmpl, int amount) {
+    remember("GROOVE");
+    amount = clampi(amount, 0, 100);
+    for (int k = t < 0 ? 0 : t; k < (t < 0 ? SEQ_TRACKS : t + 1) && k < SEQ_TRACKS; k++) {
+        if (S.track[k].locked || (t < 0 && !track_used(k))) continue;
+        groove_track(k, tmpl, amount);
+    }
+}
+
 /* ---- MORPH and TEMPO GLIDE (LIVE tab) ----
  * gv_morph_to(t, k, bars): t < 0 = every track that has slot k (a scene). */
 EXPORT int gv_morph_to(int t, int k, int bars) {
