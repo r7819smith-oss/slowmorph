@@ -244,7 +244,7 @@ const fakeMidi = () => {
   await page.click('#abB');
   const backB = await page.evaluate(() => window.genvolve.core.save());
   ok(b0 !== a0 && backA === a0 && backB === b0, 'A/B: B is a copy to change, flipping keeps both');
-  ok(await page.$eval('#abB', (e) => e.classList.contains('cur')), 'B shown as playing');
+  ok(await page.waitForFunction(() => document.getElementById('abB').classList.contains('cur'), null, { timeout: 2000 }).then(() => true, () => false), 'B shown as playing');
   await page.click('#abA');
   await page.fill('#mutamt', '50');
   await page.click('#mutgo');
