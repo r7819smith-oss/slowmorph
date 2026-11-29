@@ -758,6 +758,62 @@ EXPORT int gv_param_shown(void) { return P_SHOW; }
 EXPORT const char *gv_param_text(int id, int v) { text(id, v, VAL); return VAL; }
 EXPORT void gv_set(int id, int v) { if (id >= 0 && id < P_COUNT) set(id, v); }
 
+/* ---- LIVE and ARRANGE (the handheld's M > LIVE pages, live.c) ----
+ * LIVE: per-track DENSITY (-100 thinner .. +100 busier, the pattern is not
+ * changed) and FILL while held; scenes = pattern slot k of every track,
+ * stored at once and queued to the next switch bar (QUANT bars). ARRANGE:
+ * up to 16 sections (scene, bars, fill on the last bar), played from Start. */
+EXPORT int gv_density(int t) { return S.live.density[clampi(t, 0, SEQ_TRACKS - 1)]; }
+EXPORT void gv_set_density(int t, int v) { t = clampi(t, 0, SEQ_TRACKS - 1); live_density(&S, t, clampi(v, -100, 100) - S.live.density[t]); }
+EXPORT void gv_fill(int t, int on) { live_fill(&S, t, on); }
+EXPORT int gv_filling(int t) { return ((S.live.fill | S.live.fill_auto) >> clampi(t, 0, SEQ_TRACKS - 1)) & 1; }
+EXPORT int gv_scene_tracks(int k) { return live_scene_tracks(&S, k); }
+EXPORT void gv_scene_store(int k) {
+    snprintf(U.what, sizeof U.what, "STORE SCENE %d", k + 1);
+    live_scene_store(&S, k);
+    snprintf(U.msg, sizeof U.msg, "SCENE %d STORED: SLOT %d OF EVERY TRACK", k + 1, k + 1);
+}
+EXPORT int gv_scene_queue(int k) {
+    snprintf(U.what, sizeof U.what, "SCENE %d", k + 1);
+    return live_queue_scene(&S, k);
+}
+EXPORT int gv_scene_now(void) { return S.live.scene; }
+EXPORT int gv_scene_queued(void) { return S.live.scene_q; }
+/* Bars and beats until the next switch bar, as bars * 16 + beats; 0 if none. */
+EXPORT int gv_switch_in(void) { int b = 0, bt = 0; return live_switch_in(&S, &b, &bt) ? b * 16 + bt : 0; }
+EXPORT int gv_quant(void) { return S.live.quant ? S.live.quant : 1; }
+EXPORT void gv_set_quant(int bars) { live_set_quant(&S, bars); }
+
+EXPORT int gv_arr_on(void) { return S.arr.on; }
+EXPORT void gv_arr_set_on(int on) { snprintf(U.what, sizeof U.what, "ARRANGE"); S.arr.on = on != 0; }
+EXPORT int gv_arr_end(void) { return S.arr.end; }
+EXPORT void gv_arr_set_end(int e) { snprintf(U.what, sizeof U.what, "ARRANGE"); S.arr.end = e ? ARR_STOP : ARR_LOOP; }
+EXPORT int gv_arr_n(void) { return S.arr.n; }
+EXPORT int gv_arr_total(void) { return live_arr_total(&S); }
+/* field 0 scene (0..7), 1 bars (1..64), 2 fill (ARR_FILL_*) */
+EXPORT int gv_arr_get(int i, int field) {
+    if (i < 0 || i >= S.arr.n) return 0;
+    const ArrSection *a = &S.arr.sec[i];
+    return field == 0 ? a->scene : field == 1 ? a->bars : a->fill;
+}
+EXPORT void gv_arr_set(int i, int field, int v) {
+    if (i < 0 || i >= S.arr.n) return;
+    snprintf(U.what, sizeof U.what, "ARRANGE");
+    ArrSection *a = &S.arr.sec[i];
+    if (field == 0) a->scene = (uint8_t)clampi(v, 0, LIVE_SCENES - 1);
+    else if (field == 1) a->bars = (uint8_t)clampi(v, 1, 64);
+    else a->fill = (uint8_t)clampi(v, ARR_FILL_OFF, ARR_FILL_ALL);
+}
+EXPORT void gv_arr_insert(int i) {
+    snprintf(U.what, sizeof U.what, "ARRANGE");
+    ArrSection sec = {0, 4, ARR_FILL_OFF};
+    if (S.arr.n && i > 0) { sec = S.arr.sec[clampi(i - 1, 0, S.arr.n - 1)]; sec.scene = (uint8_t)((sec.scene + 1) % LIVE_SCENES); }
+    live_arr_insert(&S, i, sec);
+}
+EXPORT void gv_arr_delete(int i) { snprintf(U.what, sizeof U.what, "ARRANGE"); live_arr_delete(&S, i); }
+/* Where it plays: section * 1000 + bar in it, or -1. */
+EXPORT int gv_arr_where(void) { int bar = 0, i = live_arr_where(&S, &bar); return i < 0 ? -1 : i * 1000 + bar; }
+
 /* ---- MOD card: what moves now, for the meters ---- */
 EXPORT int gv_mod_lfo_out(int l) { return (int)(mod_lfo_out(&S.mod, clampi(l, 0, MOD_LFOS - 1)) * 1000); }   /* 0..1000 */
 EXPORT int gv_mod_value(int d) { return mod_value(&S.mod, clampi(d, 0, MOD_DESTS - 1)); }

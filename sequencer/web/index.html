@@ -46,14 +46,28 @@
 <main>
   <section id="grid" class="grid"></section>
   <section id="editor" class="editor">
+  <div class="etabs"><button class="fold" data-fold="editor" data-help="Hide or show this area (key E), to give the cards below more room.">&#9662;</button><button data-view="edit" class="on" data-help="The selected track's piano roll, or a drum track's eight lanes (key N).">NOTES</button><button data-view="live" data-help="Play it live (key L): mute, solo, DENSITY and FILL per track, and scenes that switch every track at the next bar line.">LIVE</button><button data-view="arrange" data-help="Arrange it (key A): a list of sections (a scene played for some bars) that plays from Start, for recording a whole song into Ableton.">ARRANGE</button><span id="etabinfo" class="etabinfo"></span></div>
   <section id="roll" class="drums" hidden>
-    <h2><button class="fold" data-fold="editor" data-help="Hide or show the piano roll and drum lanes (key E), to give the cards below more room.">&#9662;</button> <span id="rolltitle">PIANO ROLL</span>
+    <h2><span id="rolltitle">PIANO ROLL</span>
       <span class="rollbtns"><button id="rollup" data-help="Show higher notes.">&#9650; HIGHER</button><button id="rolldown" data-help="Show lower notes.">&#9660; LOWER</button><button id="rollfit" data-help="Centre the roll on the track's notes.">FIT</button></span></h2>
     <div id="rollgrid" class="grid fold-body"></div>
   </section>
   <section id="drums" class="drums" hidden>
-    <h2><button class="fold" data-fold="editor" data-help="Hide or show the piano roll and drum lanes (key E), to give the cards below more room.">&#9662;</button> <span id="drumstitle">DRUMS</span></h2>
+    <h2><span id="drumstitle">DRUMS</span></h2>
     <div id="drumgrid" class="grid fold-body"></div>
+  </section>
+  <section id="live" class="drums fold-body" hidden>
+    <div class="scenes" id="scenes"></div>
+    <div class="xrow lvbar"><label data-help="Scenes you click while it plays switch at the next bar line that is a multiple of this many bars from bar 1.">SWITCH EVERY <select id="quant"><option value="1">1 BAR</option><option value="2">2 BARS</option><option value="4">4 BARS</option><option value="8">8 BARS</option></select></label>
+      <span id="lvstate" class="lvstate"></span></div>
+    <div id="strips" class="strips"></div>
+  </section>
+  <section id="arrange" class="drums fold-body" hidden>
+    <div class="xrow lvbar"><label data-help="Play the arrangement: Start (in Ableton or here) begins at section 1 and moves on by itself."><input type="checkbox" id="arron"> ARRANGE ON</label>
+      <label data-help="What happens after the last section.">AT THE END <select id="arrend"><option value="0">LOOP</option><option value="1">STOP</option></select></label>
+      <span id="arrstate" class="lvstate"></span></div>
+    <div id="arrlist" class="arrlist"></div>
+    <p class="xrow"><button id="arradd" class="go" data-help="Add a section at the end (the next scene, as long as the last section).">+ ADD SECTION</button></p>
   </section>
   </section>
   <div id="cardsbar" class="cardsbar" data-help="Drag this bar up or down to share the room between the piano roll and the cards. Double-click it for the usual split. The triangle hides the cards (key C)."><button class="fold" data-fold="cards" data-help="Hide or show the cards (SONG, TRACK, GENERATE, EVOLVE, STEP, MOD; key C), to give the piano roll more room.">&#9662;</button> SONG &middot; TRACK &middot; GENERATE &middot; EVOLVE &middot; STEP &middot; MOD</div>
@@ -107,6 +121,8 @@
   <ul>
     <li><b>Grid:</b> click a step to switch it on or off. Shift-click (or right-click) just selects it, to edit it under STEP. Scroll the mouse wheel over a note to move it up or down (Shift: an octave). A drum track's row shows where any lane hits: select the track and its eight lanes open below.</li>
     <li><b>Piano roll:</b> click a note track's name and its piano roll opens under the grid. Click a square to put that step on that note, click it again to switch it off. HIGHER / LOWER / FIT move the view; dim rows are outside the scale. On a POLY track clicks add and remove chord notes.</li>
+    <li><b>LIVE tab</b> (key L, over the piano roll): per track M, S, a DENSITY fader (left: fewer notes, right: ghost notes; the pattern is not changed) and FILL while held (Shift-click keeps it on). SCENES: STORE keeps every track's pattern as scene 1-8 (pattern slot 1-8 of each track); click a scene to switch every track to it at the next SWITCH EVERY bar line, so it lands on the beat while Ableton records.</li>
+    <li><b>ARRANGE tab</b> (key A): sections, each a scene played for some bars, with a fill on its last bar if you like. Tick ARRANGE ON and Start (in Ableton or here) plays them in order, then loops or stops. Record it into Ableton's arrangement for a whole song. Saved with the pattern; the handheld's LIVE + RECORD pages use the same.</li>
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>

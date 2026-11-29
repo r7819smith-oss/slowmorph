@@ -8,7 +8,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', folded: [], cardsH: 0 };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', folded: [], cardsH: 0, view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -17,6 +17,7 @@ function readPrefs() {
       if (typeof v.out === 'string') p.out = v.out;
       if (typeof v.in === 'string') p.in = v.in;
       if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
+      if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
       if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
     }
   } catch (e) { /* unreadable: the defaults */ }
@@ -316,7 +317,7 @@ function drawGrid() {
     }
   }
   // the lanes of the selected track, if it is a drum track
-  const dt = x.gv_type(st) === 1 ? st : -1;
+  const dt = view === 'edit' && x.gv_type(st) === 1 ? st : -1;
   if (dt !== showDrums) { showDrums = dt; $('drums').hidden = dt < 0; }
   if (dt < 0) return;
   setTxt($('drumstitle'), `DRUMS T${dt + 1} (CH${x.gv_channel(dt) + 1}): CLICK A STEP TO ADD OR REMOVE A HIT, CLICK A LANE NAME TO HEAR IT`);
@@ -422,6 +423,142 @@ const BUTTON_HELP = {
 
 function reroll() { core.x.gv_reapply_role(core.x.gv_sel_track()); }
 
+// ---------------------------------------------------------------- LIVE and ARRANGE
+// The area under the track grid shows NOTES (piano roll / drum lanes), LIVE
+// or ARRANGE (tabs, keys N, L, A).
+let view = 'edit';
+function setView(v) {
+  view = v;
+  document.querySelectorAll('.etabs [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  $('live').hidden = v !== 'live';
+  $('arrange').hidden = v !== 'arrange';
+  if (v === 'edit') { rollTrack = -1; showDrums = -2; } else $('editor').scrollTop = 0;
+  prefs.view = v; savePrefs();
+}
+
+const stripEls = [], sceneEls = [];
+function buildLive() {
+  const sc = $('scenes');
+  for (let k = 0; k < 8; k++) {
+    const d = document.createElement('div');
+    d.className = 'scene';
+    d.innerHTML = `<button class="play" data-help="Play scene ${k + 1}: slot ${k + 1} of every track that has it. While playing it switches at the next SWITCH EVERY bar line; click again to cancel.">SCENE ${k + 1}</button><div class="sn"></div><button class="store" data-help="Store every track's pattern now as scene ${k + 1} (slot ${k + 1} of each track). A used scene needs a second click. UNDO takes it back.">STORE</button>`;
+    d.children[0].onclick = () => {
+      const x = core.x;
+      if (x.gv_scene_queued() === k) { x.gv_scene_queue(-1); say('SCENE CANCELLED'); return; }
+      if (!x.gv_scene_tracks(k)) { say(`SCENE ${k + 1} IS EMPTY: STORE IT FIRST`); return; }
+      edit(() => { if (x.gv_scene_queue(k)) say(`SCENE ${k + 1} COMES IN AT THE NEXT SWITCH`); });
+    };
+    d.children[2].onclick = () => {
+      if (core.x.gv_scene_tracks(k) && !confirmTwice('scene' + k, `SCENE ${k + 1} IS IN USE: CLICK STORE AGAIN TO REPLACE IT`)) return;
+      edit(() => core.x.gv_scene_store(k));
+    };
+    sc.appendChild(d);
+    sceneEls.push(d);
+  }
+  const st = $('strips');
+  for (let t = 0; t < TRACKS; t++) {
+    const d = document.createElement('div');
+    d.className = 'strip';
+    d.innerHTML = `<span class="sname"></span><button class="m" data-help="Mute this track.">M</button><button class="s" data-help="Solo this track.">S</button>` +
+      `<label class="dens" data-help="DENSITY: left plays fewer of the notes (beats 1 and 3 stay longest), right adds softer ghost notes and hits. The pattern itself is not changed; double-click for 0."><span>THIN</span><input type="range" min="-100" max="100" step="5"><span>BUSY</span><em></em></label>` +
+      `<button class="fill" data-help="FILL while held: a drum track rolls the snare up and plays every hat; a note track plays every step and lifts the last beat. Let go and it goes straight back. Shift-click keeps it on.">FILL</button>`;
+    const [name, m, so, dens, fill] = d.children;
+    m.onclick = () => edit(() => core.x.gv_mute_toggle(t));
+    so.onclick = () => edit(() => core.x.gv_solo_toggle(t));
+    const range = dens.querySelector('input');
+    range.oninput = () => { core.x.gv_set_density(t, Number(range.value)); dirty = true; };
+    dens.ondblclick = () => { core.x.gv_set_density(t, 0); dirty = true; };
+    let latched = false;
+    fill.onpointerdown = (e) => {
+      if (e.shiftKey) { latched = !latched; core.x.gv_fill(t, latched ? 1 : 0); return; }
+      latched = false;
+      fill.setPointerCapture(e.pointerId);
+      core.x.gv_fill(t, 1);
+    };
+    const release = () => { if (!latched) core.x.gv_fill(t, 0); };
+    fill.onpointerup = release;
+    fill.onpointercancel = release;
+    st.appendChild(d);
+    stripEls.push({ d, name, m, so, range, em: dens.querySelector('em'), fill });
+  }
+  $('quant').onchange = () => { core.x.gv_set_quant(Number($('quant').value)); dirty = true; };
+}
+
+function drawLive() {
+  const x = core.x;
+  const now = x.gv_scene_now(), q = x.gv_scene_queued();
+  sceneEls.forEach((d, k) => {
+    const n = x.gv_scene_tracks(k);
+    setCls(d, 'scene' + (n ? ' used' : '') + (k === now ? ' cur' : '') + (k === q ? ' queued' : ''));
+    setTxt(d.children[1], n ? `${n} TRACK${n > 1 ? 'S' : ''}` : 'EMPTY');
+  });
+  if ($('quant').value !== String(x.gv_quant())) $('quant').value = String(x.gv_quant());
+  const sw = x.gv_switch_in();
+  setTxt($('lvstate'), q >= 0 && sw ? `SCENE ${q + 1} IN ${Math.floor(sw / 16)} BAR${Math.floor(sw / 16) === 1 ? '' : 'S'} ${sw % 16} BEAT${sw % 16 === 1 ? '' : 'S'}`
+    : q >= 0 ? `SCENE ${q + 1} WAITING FOR PLAY` : now >= 0 ? `PLAYING SCENE ${now + 1}` : '');
+  stripEls.forEach((e, t) => {
+    setTxt(e.name, `T${t + 1} ${core.trackName(t)}`);
+    setCls(e.m, 'm' + (x.gv_mute(t) ? ' on' : ''));
+    setCls(e.so, 's' + (x.gv_solo(t) ? ' on' : ''));
+    const dv = x.gv_density(t);
+    if (document.activeElement !== e.range && e.range.value !== String(dv)) e.range.value = String(dv);
+    setTxt(e.em, dv > 0 ? '+' + dv : String(dv));
+    setCls(e.fill, 'fill' + (x.gv_filling(t) ? ' on' : ''));
+    e.d.classList.toggle('quiet', !x.gv_audible(t));
+  });
+}
+
+let arrSig = '';
+function buildArrange() {
+  $('arron').onchange = () => edit(() => core.x.gv_arr_set_on($('arron').checked ? 1 : 0));
+  $('arrend').onchange = () => edit(() => core.x.gv_arr_set_end(Number($('arrend').value)));
+  $('arradd').onclick = () => edit(() => core.x.gv_arr_insert(core.x.gv_arr_n()));
+  $('arrlist').addEventListener('change', (e) => {
+    const r = e.target.closest('[data-i]');
+    if (!r) return;
+    const i = Number(r.dataset.i), f = Number(e.target.dataset.f);
+    edit(() => core.x.gv_arr_set(i, f, Number(e.target.value)));
+  });
+  $('arrlist').addEventListener('click', (e) => {
+    const b = e.target.closest('button'), r = e.target.closest('[data-i]');
+    if (!b || !r) return;
+    const i = Number(r.dataset.i);
+    if (b.dataset.a === 'del') edit(() => core.x.gv_arr_delete(i));
+    else if (b.dataset.a === 'ins') edit(() => core.x.gv_arr_insert(i + 1));
+  });
+}
+
+function drawArrange() {
+  const x = core.x, n = x.gv_arr_n();
+  $('arron').checked = !!x.gv_arr_on();
+  if ($('arrend').value !== String(x.gv_arr_end())) $('arrend').value = String(x.gv_arr_end());
+  const fields = [];
+  for (let i = 0; i < n; i++) fields.push(`${x.gv_arr_get(i, 0)}.${x.gv_arr_get(i, 1)}.${x.gv_arr_get(i, 2)}`);
+  const sig = fields.join(',') + '|' + [0, 1, 2, 3, 4, 5, 6, 7].map((k) => x.gv_scene_tracks(k)).join('');
+  const list = $('arrlist');
+  const ae = document.activeElement, editing = list.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT');
+  if (sig !== arrSig && !editing) {
+    arrSig = sig;
+    const sceneOpts = (sel) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<option value="${k}"${k === sel ? ' selected' : ''}>SCENE ${k + 1}${x.gv_scene_tracks(k) ? '' : ' (EMPTY)'}</option>`).join('');
+    const fillOpts = (sel) => ['NO FILL', 'FILL: DRUMS', 'FILL: ALL'].map((t, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${t}</option>`).join('');
+    list.innerHTML = n ? fields.map((_, i) => `<div class="arow" data-i="${i}"><span class="anum">${i + 1}</span>` +
+      `<select data-f="0" data-help="The scene this section plays (slot k of every track).">${sceneOpts(x.gv_arr_get(i, 0))}</select>` +
+      `<label data-help="How many bars the section lasts.">BARS <input type="number" data-f="1" min="1" max="64" value="${x.gv_arr_get(i, 1)}"></label>` +
+      `<select data-f="2" data-help="A fill on the section's last bar: drum tracks only, or every track.">${fillOpts(x.gv_arr_get(i, 2))}</select>` +
+      `<button data-a="ins" data-help="Add a section after this one.">+</button><button data-a="del" data-help="Remove this section.">&#10005;</button><i class="abar"><b></b></i></div>`).join('')
+      : '<p class="mnone">NO SECTIONS YET. STORE SOME SCENES ON THE LIVE TAB, THEN + ADD SECTION.</p>';
+  }
+  const w = x.gv_arr_where(), cur = w >= 0 ? Math.floor(w / 1000) : -1;
+  list.querySelectorAll('.arow').forEach((r, i) => {
+    r.classList.toggle('cur', i === cur);
+    const b = r.querySelector('.abar b');
+    b.style.width = i === cur ? ((w % 1000) / Math.max(1, x.gv_arr_get(i, 1)) * 100).toFixed(0) + '%' : '0';
+  });
+  const total = x.gv_arr_total();
+  setTxt($('arrstate'), `${n} SECTION${n === 1 ? '' : 'S'}, ${total} BARS` + (cur >= 0 ? ` . PLAYING ${cur + 1}, BAR ${(w % 1000) + 1} OF ${x.gv_arr_get(cur, 1)}` : x.gv_arr_on() && n ? ' . STARTS FROM SECTION 1 ON PLAY' : ''));
+}
+
 // ---------------------------------------------------------------- piano roll
 const ROLL_ROWS = 25;   // two octaves and one note
 let rollTop = 72, rollTrack = -1;
@@ -487,7 +624,7 @@ function centreRoll() {
 }
 
 function drawRoll() {
-  const x = core.x, t = x.gv_sel_track(), show = x.gv_type(t) === 0;
+  const x = core.x, t = x.gv_sel_track(), show = view === 'edit' && x.gv_type(t) === 0;
   $('roll').hidden = !show;
   if (!show) return;
   if (t !== rollTrack) { rollTrack = t; fitRoll(t); }
@@ -901,6 +1038,9 @@ function wire() {
     else if (e.key === 'r' || e.key === 'R') edit(() => x.gv_roll(t));
     else if (e.key >= '1' && e.key <= '8') x.gv_select(Number(e.key) - 1, Math.min(i, x.gv_len(Number(e.key) - 1) - 1), x.gv_sel_lane());
     else if (e.key === 'e' || e.key === 'E') fold('editor');
+    else if (e.key === 'n' || e.key === 'N') setView('edit');
+    else if (e.key === 'l' || e.key === 'L') setView('live');
+    else if (e.key === 'a' || e.key === 'A') setView('arrange');
     else if (e.key === 'c' || e.key === 'C') fold('cards');
     else if (e.key === 'Escape') $('help').hidden = true;
   });
@@ -940,6 +1080,10 @@ async function main() {
   wireSplit();
   document.querySelectorAll('.fold').forEach((b) => { b.onclick = () => fold(b.dataset.fold); });
   buildGrid();
+  buildLive();
+  buildArrange();
+  document.querySelectorAll('.etabs [data-view]').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+  setView(prefs.view);
   buildInspector();
   buildRoll();
   wireInfo();
@@ -958,6 +1102,8 @@ async function main() {
     guard('header', () => drawHeader(now));
     guard('grid', drawGrid);
     guard('piano roll', drawRoll);
+    if (view === 'live') guard('live', drawLive);
+    if (view === 'arrange') guard('arrange', drawArrange);
     guard('track card', drawInspector);
     if (core.playing()) dirty = true;   // evolve changes the pattern while it plays
   };
