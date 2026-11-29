@@ -100,7 +100,14 @@ void gen_morph(Seq *s, int t, const SeqStep *target, int pct);
 /* STYLE_BLANK is "no style": table generator defaults, and NEW FROM STYLE
  * gives four empty MANUAL tracks to build from scratch. */
 typedef enum { STYLE_AMBIENT, STYLE_TECHNO, STYLE_MELODIC, STYLE_BLANK, STYLE_DRONE,
-               STYLE_HIPHOP, STYLE_DNB, STYLE_HOUSE, STYLE_TRIPHOP, STYLE_FUNK, STYLE_COUNT } Style;
+               STYLE_HIPHOP, STYLE_DNB, STYLE_HOUSE, STYLE_TRIPHOP, STYLE_FUNK,
+               STYLE_DEEPHOUSE, STYLE_DUBTECHNO, STYLE_TRANCE, STYLE_SYNTHWAVE, STYLE_LOFI, STYLE_GARAGE, STYLE_REGGAE,
+               STYLE_COUNT } Style;
+/* The genres from DEEP HOUSE on are built from a genre profile (gen.c,
+ * PROFILE): tempo, key, swing, a drum kit, and a rhythm template for the bass,
+ * keys and stabs, so their parts sound like the genre (offbeat bass in house,
+ * rolling 16ths in trance, one-drop and skank in reggae ...). */
+#define STYLE_FIRST_PROFILE STYLE_DEEPHOUSE
 /* HIP HOP (88 BPM, swung boom bap), DRUM N BASS (172, two-step), HOUSE (124,
  * four on the floor), TRIP HOP (80, slow half-time) and FUNK (104, syncopated
  * 16ths, E dorian) each have a bass, a
@@ -138,6 +145,19 @@ const char *style_part_name(int style, int part);
 /* 1 if the part is a drum part (a note track then plays the kit's main hits
  * as notes from the DRUM MAP, for an FM1 track on the DRUM engine). */
 int         style_part_is_drums(int style, int part);
+
+/* INSTRUMENTS (the browser's TRACK > INSTRUMENT): a track gets a pattern for
+ * an instrument in any genre, e.g. BASS in FUNK, PADS in AMBIENT. Every genre
+ * has a recipe for every instrument (generator, register, rhythm template,
+ * note lengths, chords, evolution). The values are stored in files: append
+ * new ones at the end. */
+enum { ROLE_ASIS, ROLE_DRUMS, ROLE_BASS, ROLE_PADS, ROLE_SYNTH, ROLE_LEAD,
+       ROLE_KEYS, ROLE_ARP, ROLE_STAB, ROLE_PERC, ROLE_TEXTURE, ROLE_COUNT };
+const char *style_role_name(int role);   /* "AS MADE", "DRUMS", "BASS" ... */
+/* Make track t the instrument `role` in `style`: a new pattern. DRUMS and
+ * PERC make it a drum track (PERC: shaker, congas, rim and bell around the
+ * main kit). Returns 0, or -1 for a locked track or AS MADE. */
+int         style_role_apply(Seq *s, int t, int style, int role);
 /* Short generator name for the grid ("MANUAL", "EUCLID", "CA", ...), <= 6 chars. */
 const char *gen_short_name(int type);
 

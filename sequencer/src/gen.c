@@ -233,7 +233,8 @@ void gen_load_settings(GenSettings *g, int type, int p0, int p1, int p2, int p3,
 /* ---- styles ---- */
 
 static const char *STYLE_NAMES[STYLE_COUNT] = {"AMBIENT", "TECHNO", "MELODIC", "BLANK", "DRONE",
-                                               "HIP HOP", "DRUM N BASS", "HOUSE", "TRIP HOP", "FUNK"};
+                                               "HIP HOP", "DRUM N BASS", "HOUSE", "TRIP HOP", "FUNK",
+                                               "DEEP HOUSE", "DUB TECHNO", "TRANCE", "SYNTHWAVE", "LO-FI", "UK GARAGE", "REGGAE"};
 int style_count(void) { return STYLE_COUNT; }
 const char *style_name(int st) { return STYLE_NAMES[st < 0 || st >= STYLE_COUNT ? 0 : st]; }
 
@@ -276,8 +277,10 @@ static void style_defaults(int st, int type, uint8_t p[4]) {
     if (st < 0 || st >= STYLE_COUNT || st == STYLE_BLANK || type < 0 || type > GEN_MOTIF) return;   /* later generators: table defaults */
     /* The newer styles borrow the generator defaults of the nearest older one. */
     if (st == STYLE_DRONE || st == STYLE_TRIPHOP) st = STYLE_AMBIENT;
-    else if (st == STYLE_DNB || st == STYLE_HOUSE) st = STYLE_TECHNO;
-    else if (st == STYLE_HIPHOP || st == STYLE_FUNK) st = STYLE_MELODIC;
+    else if (st == STYLE_DNB || st == STYLE_HOUSE || st == STYLE_DEEPHOUSE || st == STYLE_DUBTECHNO ||
+             st == STYLE_TRANCE || st == STYLE_GARAGE) st = STYLE_TECHNO;
+    else if (st == STYLE_HIPHOP || st == STYLE_FUNK || st == STYLE_SYNTHWAVE || st == STYLE_LOFI ||
+             st == STYLE_REGGAE) st = STYLE_MELODIC;
     for (int k = 0; k < GENS[type].n; k++) {
         int v = STYLE_DEF[st][type][k];
         if (v >= 0) p[k] = (uint8_t)(v < GENS[type].p[k].min ? GENS[type].p[k].min : v > GENS[type].p[k].max ? GENS[type].p[k].max : v);
@@ -291,7 +294,8 @@ static void style_defaults(int st, int type, uint8_t p[4]) {
 enum { SH_NONE, SH_TECHNO_HATS, SH_TECHNO_BASS, SH_TECHNO_STAB,
        SH_MEL_BASS, SH_MEL_ARP, SH_MEL_CALL, SH_MEL_ANSWER,
        SH_CHORD_ROOTS,   /* every note on the root of the progression's chord (CHORD stacks the rest) */
-       SH_DRUM_NOTES };  /* a drum part on a note track: the style's kit as DRUM MAP notes */
+       SH_DRUM_NOTES,    /* a drum part on a note track: the style's kit as DRUM MAP notes */
+       SH_TEMPLATE };    /* the preset's rhythm template (tpl) sets the steps: see apply_template */
 
 typedef struct {
     uint8_t gen, len, base, span, gate, vel, prob, hold;   /* prob: chance each step plays; hold: tied steps */
@@ -299,20 +303,21 @@ typedef struct {
     uint8_t shape;      /* SH_*; 0 = none */
     uint8_t setp;       /* bit k set: generator parameter k becomes p[k] (else the style default) */
     uint8_t p[4];
+    const char *tpl;    /* SH_TEMPLATE: the rhythm template; NULL otherwise */
 } TrackPreset;
 
-static const struct { int bpm, scale, root, swing; TrackPreset t[STYLE_PARTS]; } STYLE_SET[STYLE_COUNT] = {
+static struct { int bpm, scale, root, swing; TrackPreset t[STYLE_PARTS]; } STYLE_SET[STYLE_COUNT] = {   /* profile genres: filled by ensure_styles */
     /* Ambient: slow, polymetric lengths (16, 13, 11, 23) so the tracks rarely line up,
      * long gates, soft velocities, and evolution that wanders but is pulled home. */
     [STYLE_AMBIENT] = {72, 8, 2, 0, {
         {GEN_TURING, 16, 38, 1, 100, 70, 90, 7, 8, 15, EVO_REGEN, 0, 1, 4,
-         SH_NONE, 0, {0, 0, 0, 0}},
+         SH_NONE, 0, {0, 0, 0, 0}, NULL},
         {GEN_ARP, 13, 50, 2, 100, 60, 80, 3, 4, 10, EVO_PITCH | EVO_PROB, 30, 0, 0,
-         SH_NONE, 0, {0, 0, 0, 0}},
+         SH_NONE, 0, {0, 0, 0, 0}, NULL},
         {GEN_MOTIF, 11, 62, 2, 100, 70, 70, 1, 4, 15, EVO_PITCH | EVO_RHYTHM | EVO_PROB, 25, 2, 6,
-         SH_NONE, 0, {0, 0, 0, 0}},
+         SH_NONE, 0, {0, 0, 0, 0}, NULL},
         {GEN_WEIGHTED, 23, 74, 2, 60, 50, 50, 0, 2, 20, EVO_PITCH | EVO_RHYTHM | EVO_VEL, 20, 1, 5,
-         SH_NONE, 0, {0, 0, 0, 0}},
+         SH_NONE, 0, {0, 0, 0, 0}, NULL},
     }},
     /* Techno: 128 BPM, A phrygian. T1 four-on-the-floor kick (no evolution). T2
      * offbeat hats, locked, with ghost 16ths whose chance and level drift. T3 a
@@ -320,13 +325,13 @@ static const struct { int bpm, scale, root, swing; TrackPreset t[STYLE_PARTS]; }
      * a turnaround, accents on the offbeat and varied gates. T4 a short looping
      * stab riff (TURING) that changes a bit every few bars. */
     [STYLE_TECHNO] = {128, 4, 9, 2, {
-        {GEN_EUCLID, 16, 33, 1, 30, 120, 100, 0, 0, 0, 0, 0, 0, 0, SH_NONE, 7, {4, 0, 1, 0}},
+        {GEN_EUCLID, 16, 33, 1, 30, 120, 100, 0, 0, 0, 0, 0, 0, 0, SH_NONE, 7, {4, 0, 1, 0}, NULL},
         {GEN_EUCLID, 16, 54, 1, 15, 95, 100, 0, 2, 12, EVO_RHYTHM | EVO_PROB | EVO_VEL, 20, 4, 10,
-         SH_TECHNO_HATS, 7, {4, 2, 1, 0}},
+         SH_TECHNO_HATS, 7, {4, 2, 1, 0}, NULL},
         {GEN_FOLLOW, 16, 33, 1, 25, 90, 100, 0, 4, 10, EVO_PITCH | EVO_VEL | EVO_PROB, 35, 0, 0,
-         SH_TECHNO_BASS, 15, {1, 1, 7, 0}},
+         SH_TECHNO_BASS, 15, {1, 1, 7, 0}, NULL},
         {GEN_TURING, 16, 57, 1, 20, 90, 85, 0, 4, 10, EVO_REGEN | EVO_PROB, 0, 3, 7,
-         SH_TECHNO_STAB, 15, {1, 3, 3, 16}},
+         SH_TECHNO_STAB, 15, {1, 3, 3, 16}, NULL},
     }},
     /* Melodic: 100 BPM, D dorian, all tracks 32 steps over a chord progression
      * (i-IV, i-VII, i-v, ...) with a chord every 8 or 16 steps. T1 bass on the
@@ -337,60 +342,60 @@ static const struct { int bpm, scale, root, swing; TrackPreset t[STYLE_PARTS]; }
      * response. Arp and bass use EUCLID with PITCH KEEP, so a roll changes the
      * rhythm but keeps the chord notes. Gentle evolution, pulled home. */
     [STYLE_MELODIC] = {100, 3, 2, 3, {
-        {GEN_EUCLID, 32, 38, 1, 80, 95, 100, 0, 4, 6, EVO_RHYTHM | EVO_VEL, 30, 6, 14, SH_MEL_BASS, 7, {8, 0, 0, 0}},
-        {GEN_EUCLID, 32, 50, 2, 45, 80, 100, 0, 4, 8, EVO_RHYTHM | EVO_VEL, 30, 10, 20, SH_MEL_ARP, 7, {16, 0, 0, 0}},
+        {GEN_EUCLID, 32, 38, 1, 80, 95, 100, 0, 4, 6, EVO_RHYTHM | EVO_VEL, 30, 6, 14, SH_MEL_BASS, 7, {8, 0, 0, 0}, NULL},
+        {GEN_EUCLID, 32, 50, 2, 45, 80, 100, 0, 4, 8, EVO_RHYTHM | EVO_VEL, 30, 10, 20, SH_MEL_ARP, 7, {16, 0, 0, 0}, NULL},
         {GEN_MOTIF, 32, 62, 1, 70, 90, 100, 0, 4, 10, EVO_PITCH | EVO_RHYTHM | EVO_VEL, 30, 4, 10,
-         SH_MEL_CALL, 15, {4, 4, 7, 2}},
-        {GEN_MOTIF, 32, 57, 2, 70, 80, 100, 0, 8, 10, EVO_PITCH | EVO_RHYTHM, 35, 3, 10, SH_MEL_ANSWER, 15, {4, 4, 7, 2}},
+         SH_MEL_CALL, 15, {4, 4, 7, 2}, NULL},
+        {GEN_MOTIF, 32, 57, 2, 70, 80, 100, 0, 8, 10, EVO_PITCH | EVO_RHYTHM, 35, 3, 10, SH_MEL_ANSWER, 15, {4, 4, 7, 2}, NULL},
     }},
     /* Drone: A dorian at 66 BPM. A held bass (with its fifth) and a triad pad
      * that each move to another stable tone now and then (30% a roll, every
      * 32 and 16 bars), a slow drifting line, and sparse soft bells that rest
      * now and then. Lengths 32, 28, 20, 27 keep them out of step. */
     [STYLE_DRONE] = {66, 3, 9, 0, {
-        {GEN_DRONE, 32, 38, 1, 100, 64, 100, 0, 32, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}},
-        {GEN_DRONE, 28, 50, 2, 100, 56, 100, 0, 16, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}},
-        {GEN_DRIFT, 20, 62, 2, 100, 60, 90, 0, 16, 10, EVO_REGEN | EVO_PROB, 0, 1, 4, SH_NONE, 0, {0, 0, 0, 0}},
-        {GEN_BELL, 27, 74, 2, 40, 55, 100, 2, 4, 10, EVO_PITCH | EVO_VEL, 25, 1, 3, SH_NONE, 0, {0, 0, 0, 0}},
+        {GEN_DRONE, 32, 38, 1, 100, 64, 100, 0, 32, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}, NULL},
+        {GEN_DRONE, 28, 50, 2, 100, 56, 100, 0, 16, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}, NULL},
+        {GEN_DRIFT, 20, 62, 2, 100, 60, 90, 0, 16, 10, EVO_REGEN | EVO_PROB, 0, 1, 4, SH_NONE, 0, {0, 0, 0, 0}, NULL},
+        {GEN_BELL, 27, 74, 2, 40, 55, 100, 2, 4, 10, EVO_PITCH | EVO_VEL, 25, 1, 3, SH_NONE, 0, {0, 0, 0, 0}, NULL},
     }},
     /* The drum parts (track 4) of the four newer styles: on a drum track the
      * style's kit; on a note track the kit's main hits as DRUM MAP notes
      * (SH_DRUM_NOTES), so an FM1 track on the DRUM engine plays them too. */
 #define DRUM_PART(every, amount) \
-        {GEN_EUCLID, 16, 36, 1, 20, 100, 100, 0, every, amount, EVO_RHYTHM | EVO_VEL | EVO_PROB, 40, 3, 14, SH_DRUM_NOTES, 7, {4, 0, 0, 0}}
+        {GEN_EUCLID, 16, 36, 1, 20, 100, 100, 0, every, amount, EVO_RHYTHM | EVO_VEL | EVO_PROB, 40, 3, 14, SH_DRUM_NOTES, 7, {4, 0, 0, 0}, NULL}
     /* Hip hop: 88 BPM, G minor, swung. T1 bass on the chord roots (as MELODIC),
      * T2 keys: a seventh chord held on each chord change, T3 a sparse motif
      * lead, T4 boom bap drums. */
     [STYLE_HIPHOP] = {88, 2, 7, 6, {
-        {GEN_EUCLID, 32, 31, 1, 80, 100, 100, 0, 4, 8, EVO_RHYTHM | EVO_VEL, 30, 6, 14, SH_MEL_BASS, 7, {6, 0, 0, 0}},
-        {GEN_EUCLID, 32, 50, 1, 100, 70, 100, 5, 8, 10, EVO_VEL | EVO_PROB, 40, 3, 6, SH_CHORD_ROOTS, 7, {4, 0, 0, 0}},
-        {GEN_MOTIF, 32, 62, 1, 60, 80, 80, 0, 4, 10, EVO_PITCH | EVO_RHYTHM, 30, 3, 8, SH_NONE, 15, {4, 4, 4, 2}},
+        {GEN_EUCLID, 32, 31, 1, 80, 100, 100, 0, 4, 8, EVO_RHYTHM | EVO_VEL, 30, 6, 14, SH_MEL_BASS, 7, {6, 0, 0, 0}, NULL},
+        {GEN_EUCLID, 32, 50, 1, 100, 70, 100, 5, 8, 10, EVO_VEL | EVO_PROB, 40, 3, 6, SH_CHORD_ROOTS, 7, {4, 0, 0, 0}, NULL},
+        {GEN_MOTIF, 32, 62, 1, 60, 80, 80, 0, 4, 10, EVO_PITCH | EVO_RHYTHM, 30, 3, 8, SH_NONE, 15, {4, 4, 4, 2}, NULL},
         DRUM_PART(4, 10),
     }},
     /* Drum n bass: 172 BPM, A minor. T1 a sub bass that holds two notes a
      * pattern, T2 a slow triad pad that swells, T3 a short looping stab,
      * T4 two-step drums. */
     [STYLE_DNB] = {172, 2, 9, 0, {
-        {GEN_DRONE, 32, 33, 1, 100, 100, 100, 0, 8, 10, EVO_REGEN, 0, 0, 0, SH_NONE, 3, {2, 4, 0, 0}},
-        {GEN_DRONE, 32, 57, 1, 100, 55, 100, 0, 16, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}},
-        {GEN_TURING, 16, 57, 1, 25, 85, 80, 0, 4, 10, EVO_REGEN | EVO_PROB, 0, 2, 5, SH_TECHNO_STAB, 15, {1, 3, 3, 16}},
+        {GEN_DRONE, 32, 33, 1, 100, 100, 100, 0, 8, 10, EVO_REGEN, 0, 0, 0, SH_NONE, 3, {2, 4, 0, 0}, NULL},
+        {GEN_DRONE, 32, 57, 1, 100, 55, 100, 0, 16, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}, NULL},
+        {GEN_TURING, 16, 57, 1, 25, 85, 80, 0, 4, 10, EVO_REGEN | EVO_PROB, 0, 2, 5, SH_TECHNO_STAB, 15, {1, 3, 3, 16}, NULL},
         DRUM_PART(4, 10),
     }},
     /* House: 124 BPM, F dorian. T1 an offbeat bass, T2 syncopated seventh
      * chord stabs on the progression, T3 a light arpeggio, T4 four on the floor. */
     [STYLE_HOUSE] = {124, 3, 5, 2, {
-        {GEN_EUCLID, 16, 29, 1, 35, 100, 100, 0, 4, 10, EVO_PITCH | EVO_VEL, 40, 0, 0, SH_TECHNO_STAB, 7, {4, 2, 1, 0}},
-        {GEN_EUCLID, 32, 53, 1, 30, 85, 100, 0, 4, 8, EVO_RHYTHM | EVO_VEL, 40, 6, 12, SH_CHORD_ROOTS, 7, {8, 3, 0, 0}},
-        {GEN_ARP, 16, 65, 2, 40, 70, 75, 0, 4, 10, EVO_PITCH | EVO_PROB, 30, 0, 0, SH_NONE, 15, {1, 2, 2, 2}},
+        {GEN_EUCLID, 16, 29, 1, 35, 100, 100, 0, 4, 10, EVO_PITCH | EVO_VEL, 40, 0, 0, SH_TECHNO_STAB, 7, {4, 2, 1, 0}, NULL},
+        {GEN_EUCLID, 32, 53, 1, 30, 85, 100, 0, 4, 8, EVO_RHYTHM | EVO_VEL, 40, 6, 12, SH_CHORD_ROOTS, 7, {8, 3, 0, 0}, NULL},
+        {GEN_ARP, 16, 65, 2, 40, 70, 75, 0, 4, 10, EVO_PITCH | EVO_PROB, 30, 0, 0, SH_NONE, 15, {1, 2, 2, 2}, NULL},
         DRUM_PART(4, 8),
     }},
     /* Trip hop: 80 BPM, D minor, a little swing. T1 a slow drifting bass, T2
      * a dark seventh pad that swells, T3 sparse bells that rest now and then,
      * T4 half-time drums. */
     [STYLE_TRIPHOP] = {80, 2, 2, 3, {
-        {GEN_DRIFT, 32, 26, 1, 100, 95, 100, 0, 8, 10, EVO_REGEN | EVO_PROB, 0, 1, 4, SH_NONE, 0, {0, 0, 0, 0}},
-        {GEN_DRONE, 32, 50, 2, 100, 55, 100, 0, 16, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}},
-        {GEN_BELL, 20, 69, 2, 40, 55, 100, 2, 4, 10, EVO_PITCH | EVO_VEL, 25, 1, 3, SH_NONE, 0, {0, 0, 0, 0}},
+        {GEN_DRIFT, 32, 26, 1, 100, 95, 100, 0, 8, 10, EVO_REGEN | EVO_PROB, 0, 1, 4, SH_NONE, 0, {0, 0, 0, 0}, NULL},
+        {GEN_DRONE, 32, 50, 2, 100, 55, 100, 0, 16, 5, EVO_REGEN, 0, 0, 0, SH_NONE, 0, {0, 0, 0, 0}, NULL},
+        {GEN_BELL, 20, 69, 2, 40, 55, 100, 2, 4, 10, EVO_PITCH | EVO_VEL, 25, 1, 3, SH_NONE, 0, {0, 0, 0, 0}, NULL},
         DRUM_PART(8, 8),
     }},
     /* Funk: 104 BPM, E dorian, a little swing. T1 a syncopated root-and-fifth
@@ -398,16 +403,16 @@ static const struct { int bpm, scale, root, swing; TrackPreset t[STYLE_PARTS]; }
      * progression, T3 a short motif lead that rests now and then, T4 drums
      * with ghost snares, 16th hats and a cowbell. */
     [STYLE_FUNK] = {104, 3, 4, 3, {
-        {GEN_EUCLID, 16, 28, 2, 35, 105, 100, 0, 4, 10, EVO_PITCH | EVO_VEL | EVO_PROB, 40, 5, 10, SH_MEL_BASS, 7, {7, 1, 0, 0}},
-        {GEN_EUCLID, 16, 52, 1, 20, 85, 100, 0, 4, 10, EVO_RHYTHM | EVO_VEL, 40, 4, 8, SH_CHORD_ROOTS, 7, {5, 2, 0, 0}},
-        {GEN_MOTIF, 16, 64, 1, 40, 85, 80, 0, 4, 10, EVO_PITCH | EVO_RHYTHM, 30, 3, 8, SH_NONE, 15, {4, 4, 4, 2}},
+        {GEN_EUCLID, 16, 28, 2, 35, 105, 100, 0, 4, 10, EVO_PITCH | EVO_VEL | EVO_PROB, 40, 5, 10, SH_MEL_BASS, 7, {7, 1, 0, 0}, NULL},
+        {GEN_EUCLID, 16, 52, 1, 20, 85, 100, 0, 4, 10, EVO_RHYTHM | EVO_VEL, 40, 4, 8, SH_CHORD_ROOTS, 7, {5, 2, 0, 0}, NULL},
+        {GEN_MOTIF, 16, 64, 1, 40, 85, 80, 0, 4, 10, EVO_PITCH | EVO_RHYTHM, 30, 3, 8, SH_NONE, 15, {4, 4, 4, 2}, NULL},
         DRUM_PART(4, 10),
     }},
 #undef DRUM_PART
 };
 
 /* Part names, for M > NEW FROM STYLE's track rows. */
-static const char *PART_NAMES[STYLE_COUNT][STYLE_PARTS] = {
+static const char *PART_NAMES[STYLE_COUNT][STYLE_PARTS] = {   /* profile genres: filled by ensure_styles */
     [STYLE_AMBIENT] = {"LOW", "ARP", "MOTIF", "HIGH"},
     [STYLE_TECHNO] = {"KICK", "HATS", "BASS", "STAB"},
     [STYLE_MELODIC] = {"BASS", "ARP", "CALL", "ANSWER"},
@@ -420,10 +425,12 @@ static const char *PART_NAMES[STYLE_COUNT][STYLE_PARTS] = {
     [STYLE_FUNK] = {"BASS", "KEYS", "LEAD", "DRUMS"},
 };
 
+static void ensure_styles(void);
 static int style_idx(int st) { return st < 0 || st >= STYLE_COUNT ? 0 : st; }
 static int part_idx(int k) { return k < 0 || k >= STYLE_PARTS ? 0 : k; }
-const char *style_part_name(int st, int k) { return PART_NAMES[style_idx(st)][part_idx(k)]; }
-int style_part_is_drums(int st, int k) { return STYLE_SET[style_idx(st)].t[part_idx(k)].shape == SH_DRUM_NOTES; }
+const char *style_part_name(int st, int k) { ensure_styles(); return PART_NAMES[style_idx(st)][part_idx(k)]; }
+int style_part_is_drums(int st, int k) { ensure_styles(); return STYLE_SET[style_idx(st)].t[part_idx(k)].shape == SH_DRUM_NOTES; }
+static void apply_template(Seq *s, int t, const TrackPreset *pr, const int8_t *prog);
 
 /* ---- style shapes ---- */
 
@@ -518,6 +525,9 @@ static void style_shape(Seq *s, int t, int shape, const int8_t *prog) {
         break;
     case SH_DRUM_NOTES:
         gen_drum_notes(s, t);
+        break;
+    case SH_TEMPLATE:
+        apply_template(s, t, pr, prog);
         break;
     case SH_MEL_BASS:
         for (int i = 0; i < len; i++) {
@@ -629,7 +639,7 @@ static void blank_track(Seq *s, int t) {
 /* Playback colour per style and part (chord, swell bars, swell depth, rest
  * chance); styles left out here play plain. */
 typedef struct { uint8_t chord, swell, swell_depth, rest; } TrackColour;
-static const TrackColour STYLE_COLOUR[STYLE_COUNT][STYLE_PARTS] = {
+static TrackColour STYLE_COLOUR[STYLE_COUNT][STYLE_PARTS] = {   /* profile genres: filled by ensure_styles */
     [STYLE_DRONE] = {{CHORD_FIFTH, 16, 25, 0}, {CHORD_TRIAD, 8, 35, 0}, {CHORD_OFF, 4, 30, 10}, {CHORD_OFF, 0, 0, 15}},
     [STYLE_HIPHOP] = {{0, 0, 0, 0}, {CHORD_SEVENTH, 0, 0, 0}, {CHORD_OFF, 0, 0, 10}, {0, 0, 0, 0}},
     [STYLE_DNB] = {{0, 0, 0, 0}, {CHORD_TRIAD, 8, 40, 0}, {CHORD_FIFTH, 0, 0, 10}, {0, 0, 0, 0}},
@@ -638,7 +648,345 @@ static const TrackColour STYLE_COLOUR[STYLE_COUNT][STYLE_PARTS] = {
     [STYLE_FUNK] = {{0, 0, 0, 0}, {CHORD_SEVENTH, 0, 0, 0}, {CHORD_OFF, 0, 0, 10}, {0, 0, 0, 0}},
 };
 
+/* ---- genre profiles and instruments ---- */
+
+enum { L_KICK, L_SNARE, L_HATCL, L_HATOP, L_CLAP, L_RIM, L_TOM, L_BELL };   /* drum lanes */
+
+/* Rhythm templates (SH_TEMPLATE). One character per step, repeated over the
+ * track's length; '|' separates alternatives, one picked at random each time
+ * the pattern is made:
+ *   .  rest              -  tie: the note before sounds one step longer
+ *   r  chord root        o  root an octave up      l  root an octave down
+ *   t  third   f  fifth  s  seventh   n  ninth     a  a step into the next chord's root
+ *   x  the generator's own note                    g  a soft ghost of the root
+ *   ?  the root, played half the time
+ * Upper case is an accent (louder). The chord is the style's progression
+ * (two chords a bar of 16ths), or the tonic when HARMONY moves the track. */
+static void apply_template(Seq *s, int t, const TrackPreset *pr, const int8_t *prog) {
+    SeqTrack *tr = &s->track[t];
+    const char *tp = pr->tpl;
+    if (!tp || !*tp) return;
+    int alts = 1;
+    for (const char *c = tp; *c; c++) alts += *c == '|';
+    for (int k = pick(s, alts); k > 0; k--) tp = strchr(tp, '|') + 1;
+    int L = 0;
+    while (tp[L] && tp[L] != '|') L++;
+    if (!L) return;
+    int lo = pr->base, hi = pr->base + 12 * pr->span, td = tonic_degree(s, lo), sz = scale_size(s), last = -1;
+    for (int i = 0; i < tr->len; i++) {
+        SeqStep *st = &tr->step[i];
+        if (st->lock) { if (st->on) last = i; continue; }
+        char c = tp[i % L];
+        if (c == '.') { st->on = 0; st->hold = 0; continue; }
+        if (c == '-') {
+            st->on = 0;
+            if (last >= 0 && tr->step[last].hold < SEQ_MAX_HOLD) tr->step[last].hold++;
+            continue;
+        }
+        int acc = c >= 'A' && c <= 'Z', lc = acc ? c - 'A' + 'a' : c;
+        int ch = prog[(i / 8) % 4], next = prog[(i / 8 + 1) % 4], note;
+        switch (lc) {
+        case 'o': note = fold_octave(chord_tone(s, td, ch, 0), lo, hi) + 12; break;
+        case 'l': note = fold_octave(chord_tone(s, td, ch, 0), lo, hi) - 12; break;
+        case 't': note = fold_octave(chord_tone(s, td, ch, 1), lo, hi + 12); break;
+        case 'f': note = fold_octave(chord_tone(s, td, ch, 2), lo, hi + 12); break;
+        case 's': note = fold_octave(chord_tone(s, td, ch, 3), lo, hi + 12); break;
+        case 'n': note = fold_octave(gen_degree_note(s, td + ch + 1 + sz), lo, hi + 12); break;
+        case 'a': {
+            int nr = gen_note_degree(s, fold_octave(chord_tone(s, td, next, 0), lo, hi));
+            note = gen_degree_note(s, nr + (pick(s, 2) ? 1 : -1));
+            break;
+        }
+        case 'x': note = st->note ? st->note : fold_octave(chord_tone(s, td, ch, 0), lo, hi); break;
+        default: note = fold_octave(chord_tone(s, td, ch, 0), lo, hi); break;   /* r, g, ? */
+        }
+        st->on = 1;
+        st->note = (uint8_t)(note < 0 ? 0 : note > 127 ? 127 : note);
+        st->hold = 0;
+        st->gate = pr->gate;
+        st->vel = (uint8_t)(acc ? (pr->vel + 22 > 127 ? 127 : pr->vel + 22) : lc == 'g' ? pr->vel * 45 / 100 : pr->vel);
+        st->prob = (uint8_t)(lc == '?' ? 50 : lc == 'g' ? 70 : acc ? 100 : pr->prob);
+        last = i;
+    }
+}
+
+/* What a genre sounds like, for the profile genres (STYLE_FIRST_PROFILE on)
+ * and for every genre's instruments. */
+typedef struct {
+    int bpm, scale, root, swing, len;
+    const char *bass, *keys, *stab;     /* rhythm templates */
+    uint8_t bass_base, bass_gate, keys_gate, stab_gate;
+    uint8_t chord;                      /* CHORD_* stacked on KEYS and STABS */
+    uint8_t pad_chord, pad_swell;       /* PADS: CHORDS generator chord (0 triad .. 5 power), swell bars */
+    uint8_t arp_chord, arp_order, arp_rate, arp_gate;
+    uint8_t lead_gen, lead_density;     /* LEAD: MOTIF, TURING, DRIFT or BELL */
+    uint8_t energy;                     /* 1..10: velocities, evolution, synth density */
+    uint8_t tex;                        /* TEXTURE: chance 1..10 */
+    uint8_t perc[4];                    /* PERC hits a bar: shaker, conga (tom), rim, bell */
+    const char *parts[STYLE_PARTS];     /* names, for the handheld's NEW FROM STYLE (profile genres) */
+    uint8_t part_role[3];               /* which instruments are parts 1-3 (part 4 is DRUMS) */
+} Profile;
+
+static const Profile PROFILE[STYLE_COUNT] = {
+    [STYLE_AMBIENT] = {72, 8, 2, 0, 16, "R---------------|R-------f-------", "r-------........|....r-------....",
+        "........r.......|r...............", 38, 100, 100, 60, CHORD_OPEN, 2, 16, 2, 2, 2, 90, GEN_MOTIF, 4, 3, 4, {2, 1, 1, 1}, {NULL}, {0}},
+    [STYLE_TECHNO] = {128, 4, 9, 2, 16, "..R...r...R...r.|..rR..rR..rR..ro|.r.R.r.R.r.R.r.f", "......r.......r.",
+        "..R.....r.R.....|...R..R.......R.", 33, 25, 30, 18, CHORD_TRIAD, 0, 8, 5, 0, 1, 30, GEN_TURING, 4, 8, 3, {8, 2, 3, 1}, {NULL}, {0}},
+    [STYLE_MELODIC] = {100, 3, 2, 3, 16, "R---..r.R-..f.a.|R-..r-..R-.r..a.", "r...r...r...r...|r-..r-..r-..r-..",
+        "r..r..r.........", 38, 80, 60, 30, CHORD_TRIAD, 0, 8, 0, 2, 2, 50, GEN_MOTIF, 6, 6, 4, {6, 2, 2, 0}, {NULL}, {0}},
+    [STYLE_BLANK] = {100, 3, 2, 3, 16, "R---..r.R-..f.a.", "r...r...r...r...", "r..r..r.........",
+        38, 80, 60, 30, CHORD_TRIAD, 0, 8, 0, 2, 2, 50, GEN_MOTIF, 6, 6, 4, {6, 2, 2, 0}, {NULL}, {0}},
+    [STYLE_DRONE] = {66, 3, 9, 0, 32, "R-------------------------------", "r-------------------------------",
+        "........r-------........f-------", 38, 100, 100, 100, CHORD_FIFTH, 3, 16, 3, 4, 4, 100, GEN_DRIFT, 3, 2, 3, {1, 1, 0, 1}, {NULL}, {0}},
+    [STYLE_HIPHOP] = {88, 2, 7, 6, 16, "R-....r...R-.a..|R--...r.....r-a.", "r-------...r----", "......R.......r.",
+        31, 80, 100, 30, CHORD_SEVENTH, 1, 8, 1, 0, 2, 60, GEN_MOTIF, 4, 6, 4, {6, 2, 2, 0}, {NULL}, {0}},
+    [STYLE_DNB] = {172, 2, 9, 0, 32, "R-------....r---R-----r-....R---|R-----r-....R---R-------..a.r---", "r-------r-------",
+        "......R.......R.", 33, 100, 100, 25, CHORD_TRIAD, 0, 8, 0, 2, 1, 40, GEN_TURING, 5, 8, 3, {8, 1, 2, 0}, {NULL}, {0}},
+    [STYLE_HOUSE] = {124, 3, 5, 2, 16, "..r...r...r...r.|..R..r.r..R..r.o", "..r...r...r...r.|.r..r..r..r..r..",
+        ".r.r...r..r.....", 29, 35, 25, 22, CHORD_SEVENTH, 1, 8, 1, 0, 1, 40, GEN_MOTIF, 5, 7, 3, {8, 3, 2, 1}, {NULL}, {0}},
+    [STYLE_TRIPHOP] = {80, 2, 2, 3, 16, "R-------..r-----|R-----..r-r-----", "r-------........", "....R...........",
+        26, 100, 100, 40, CHORD_SEVENTH, 1, 8, 1, 1, 2, 70, GEN_BELL, 3, 4, 5, {4, 1, 2, 0}, {NULL}, {0}},
+    [STYLE_FUNK] = {104, 3, 4, 3, 16, "R..rO.r.r.R..ar.|R.r..rO.r..R.ra.", ".r.r..r..r.r..r.|r..r..r...r..r..",
+        "......R.....R...", 28, 35, 20, 20, CHORD_SEVENTH, 1, 0, 1, 0, 1, 30, GEN_MOTIF, 6, 8, 3, {12, 3, 3, 2}, {NULL}, {0}},
+    /* The profile genres. */
+    [STYLE_DEEPHOUSE] = {122, 3, 2, 3, 16, "..R..r....R..r.f|..r...r.o.r...r.|R..r..r...R..rO.",
+        "...r.r.....r.r..|.r....r...r..r..", "...R......R.....|..R.....R..R....", 33, 40, 30, 22, CHORD_SEVENTH,
+        4, 8, 4, 2, 2, 50, GEN_MOTIF, 3, 6, 4, {8, 2, 3, 1},
+        {"BASS", "CHORDS", "LEAD", "DRUMS"}, {ROLE_BASS, ROLE_KEYS, ROLE_LEAD}},
+    [STYLE_DUBTECHNO] = {120, 2, 5, 0, 16, "R---r---R---r---|R---r---R-----r-", "..r.......r.....|....r.......r...",
+        "..R..r..g.......|..R..r..g...r..g", 29, 90, 20, 18, CHORD_SEVENTH, 1, 16, 1, 1, 2, 30, GEN_TURING, 3, 4, 5, {8, 0, 2, 0},
+        {"SUB", "CHORD", "DRIFT", "DRUMS"}, {ROLE_BASS, ROLE_STAB, ROLE_TEXTURE}},
+    [STYLE_TRANCE] = {138, 2, 9, 0, 16, ".rrr.rrr.rrr.rro|.rrr.rrr.rrr.rrr", "r.r.r.r.r.r.r.r.|rr.rr.rr.rr.rr.r",
+        "R..R..R...R..R..|R..R..R..R..R.R.", 33, 25, 40, 30, CHORD_TRIAD, 0, 8, 0, 2, 1, 45, GEN_MOTIF, 7, 9, 3, {8, 0, 1, 1},
+        {"BASS", "ARP", "LEAD", "DRUMS"}, {ROLE_BASS, ROLE_ARP, ROLE_LEAD}},
+    [STYLE_SYNTHWAVE] = {100, 2, 4, 0, 16, "r.r.r.r.r.r.r.r.|r.o.r.o.r.o.r.o.|rrrrrrrrrrrrrrro", "r-------r-------",
+        "R.....R.....R...|R..R..R...R.R...", 28, 50, 100, 35, CHORD_TRIAD, 5, 0, 0, 2, 1, 50, GEN_MOTIF, 6, 7, 3, {8, 0, 0, 0},
+        {"BASS", "ARP", "LEAD", "DRUMS"}, {ROLE_BASS, ROLE_ARP, ROLE_LEAD}},
+    [STYLE_LOFI] = {80, 3, 5, 7, 16, "R-....r.....r.a.|R-...r..R-....a.", "r-----.r-------.|r-------..r-----",
+        "......r.......r.", 31, 70, 100, 35, CHORD_SEVENTH, 4, 8, 4, 1, 2, 70, GEN_MOTIF, 3, 4, 5, {4, 1, 2, 0},
+        {"BASS", "KEYS", "MELODY", "DRUMS"}, {ROLE_BASS, ROLE_KEYS, ROLE_LEAD}},
+    [STYLE_GARAGE] = {132, 2, 7, 6, 16, "R..r.r....R..r.o|R...r..R..r..R..", ".r..r...r..r..r.|..r..r....r..r..",
+        "...R..R....R....|.R....R..R......", 31, 30, 20, 18, CHORD_SEVENTH, 1, 8, 1, 0, 1, 35, GEN_MOTIF, 5, 8, 3, {8, 2, 3, 0},
+        {"BASS", "ORGAN", "LEAD", "DRUMS"}, {ROLE_BASS, ROLE_KEYS, ROLE_LEAD}},
+    [STYLE_REGGAE] = {75, 2, 9, 4, 16, "R-..r-.f....r.a.|R--.r-..R-.f.r..", "..r...r...r...r.|..r.r...r.r...r.",
+        "...r...r...r...r", 31, 70, 15, 15, CHORD_TRIAD, 0, 8, 0, 2, 2, 50, GEN_MOTIF, 4, 6, 4, {8, 0, 4, 0},
+        {"BASS", "SKANK", "MELODY", "DRUMS"}, {ROLE_BASS, ROLE_KEYS, ROLE_LEAD}},
+};
+
+/* Phrasing for LEAD and SYNTH in each genre: templates of the generator's own
+ * notes ('x'), so a motif or a riff gets the genre's rhythm, ties and rests.
+ * NULL: the generator's rhythm as it is. */
+static const char *LEAD_TPL[STYLE_COUNT] = {
+    [STYLE_AMBIENT] = "x-------....x---........x-------",
+    [STYLE_MELODIC] = "x.x.x-..x.x.x---x.x.x-..x...x---",
+    [STYLE_BLANK] = "x.x.x-..x.x.x---x.x.x-..x...x---",
+    [STYLE_HIPHOP] = "x-..x.x...x-....x-..x...x.x-....",
+    [STYLE_HOUSE] = "x..x..x...x.x...|..x..x..x.x.....",
+    [STYLE_FUNK] = "x.xx..x.x..xx.x.|xx.x..x...x.x...",
+    [STYLE_DEEPHOUSE] = "x-..x.x.....x-..x-..x...x.x.....",
+    [STYLE_TRANCE] = "X.x.x.X.x.x.X.x.|X--.x.x.X--.x.x.",
+    [STYLE_SYNTHWAVE] = "x---x.x.x---..x.x-----x.x.x---..",
+    [STYLE_LOFI] = "x-..x...x-.x....x---....x.x.....",
+    [STYLE_GARAGE] = "..x.x..x..x.x...|x..x..x.x..x....",
+    [STYLE_REGGAE] = "..x.x...x-......|....x.x.x-..x...",
+};
+static const char *SYNTH_TPL[STYLE_COUNT] = {
+    [STYLE_TECHNO] = "x.xx.x.xx.x.xx.x", [STYLE_HOUSE] = "x..x..x..x..x.x.", [STYLE_TRANCE] = "xxx.xxx.xxx.xx.x",
+    [STYLE_SYNTHWAVE] = "x.x.x.x.x.x.x.x.", [STYLE_DEEPHOUSE] = "x...x.x...x..x..", [STYLE_GARAGE] = "x..x.x...x..x...",
+    [STYLE_DNB] = "x...x...x.x.....", [STYLE_FUNK] = "x.x..x.x.x..x.x.", [STYLE_MELODIC] = "x.x.x...x.x.x...",
+    [STYLE_HIPHOP] = "x...x.x.....x...", [STYLE_LOFI] = "x..x....x.x.....",
+};
+
+static const char *ROLE_NAMES[ROLE_COUNT] = {"AS MADE", "DRUMS", "BASS", "PADS", "SYNTH", "LEAD",
+                                             "KEYS", "ARP", "STAB", "PERC", "TEXTURE"};
+const char *style_role_name(int role) { return ROLE_NAMES[role < 0 || role >= ROLE_COUNT ? 0 : role]; }
+
+static TrackPreset drum_part_preset(int every, int amount) {
+    return (TrackPreset){GEN_EUCLID, 16, 36, 1, 20, 100, 100, 0, (uint8_t)every, (uint8_t)amount, EVO_RHYTHM | EVO_VEL | EVO_PROB,
+                         40, 3, 14, SH_DRUM_NOTES, 7, {4, 0, 0, 0}, NULL};
+}
+
+static int style_has_chords(int st) {
+    return st == STYLE_MELODIC || st == STYLE_HIPHOP || st == STYLE_HOUSE || st == STYLE_FUNK || st >= STYLE_FIRST_PROFILE;
+}
+
+/* The recipe for instrument `role` in genre `st`: preset, playback colour and
+ * how it follows HARMONY. */
+static void role_preset(int st, int role, TrackPreset *pr, TrackColour *co, int *harm) {
+    const Profile *g = &PROFILE[style_idx(st)];
+    int e = g->energy, len = g->len ? g->len : 16;
+    /* Bass, keys and stabs over a progression: 32 steps, so the template
+     * meets all four chords (two a bar). */
+    int tlen = style_has_chords(st) ? 32 : len;
+    int vel = 70 + e * 4, amt = 4 + e / 2;
+    *co = (TrackColour){0, 0, 0, 0};
+    *harm = HARM_MOVE;
+    switch (role) {
+    case ROLE_BASS:
+        *pr = (TrackPreset){GEN_EUCLID, (uint8_t)tlen, g->bass_base, 1, g->bass_gate, (uint8_t)(vel + 10), 100, 0,
+                            4, (uint8_t)amt, EVO_VEL | EVO_PROB, 50, 0, 0, SH_TEMPLATE, 0, {0}, g->bass};
+        *harm = HARM_ROOT;
+        break;
+    case ROLE_KEYS:
+        *pr = (TrackPreset){GEN_EUCLID, (uint8_t)tlen, 52, 1, g->keys_gate, (uint8_t)(vel - 10), 100, 0,
+                            8, (uint8_t)amt, EVO_VEL | EVO_PROB, 50, 0, 0, SH_TEMPLATE, 0, {0}, g->keys};
+        co->chord = g->chord;
+        break;
+    case ROLE_STAB:
+        *pr = (TrackPreset){GEN_EUCLID, (uint8_t)tlen, 57, 1, g->stab_gate, (uint8_t)vel, 100, 0,
+                            4, (uint8_t)amt, EVO_VEL | EVO_PROB | EVO_RHYTHM, 50, 1, 8, SH_TEMPLATE, 0, {0}, g->stab};
+        co->chord = g->chord;
+        break;
+    case ROLE_PADS:
+        *pr = (TrackPreset){GEN_CHORDS, 32, 50, 1, 100, (uint8_t)(vel - 25), 100, 0, 16, 5, EVO_REGEN, 0, 0, 0,
+                            SH_NONE, 15, {2, g->pad_chord, 5, 0}, NULL};
+        co->swell = g->pad_swell;
+        co->swell_depth = g->pad_swell ? 35 : 0;
+        break;
+    case ROLE_ARP:
+        *pr = (TrackPreset){GEN_ARP, (uint8_t)len, 57, 2, g->arp_gate, (uint8_t)(vel - 12), 90, 0, 4, (uint8_t)amt,
+                            EVO_PITCH | EVO_PROB, 40, 0, 0, SH_NONE, 15, {g->arp_chord, g->arp_order, 2, g->arp_rate}, NULL};
+        break;
+    case ROLE_SYNTH:   /* a sequenced riff that loops and changes a little */
+        *pr = (TrackPreset){GEN_TURING, (uint8_t)len, 50, 1, (uint8_t)(e > 6 ? 30 : 60), (uint8_t)(vel - 5), 100, 0, 4, 10,
+                            EVO_REGEN | EVO_PROB, 0, 2, 12, SH_NONE, 15, {(uint8_t)(e > 6 ? 2 : 1), (uint8_t)(4 + e / 3), (uint8_t)(4 + e / 3), (uint8_t)(len / 2)}, NULL};
+        if (SYNTH_TPL[style_idx(st)]) { pr->shape = SH_TEMPLATE; pr->tpl = SYNTH_TPL[style_idx(st)]; }
+        break;
+    case ROLE_LEAD:
+        if (g->lead_gen == GEN_DRIFT)
+            *pr = (TrackPreset){GEN_DRIFT, 32, 62, 2, 100, (uint8_t)(vel - 15), 90, 0, 16, 10, EVO_REGEN | EVO_PROB, 0, 1, 4,
+                                SH_NONE, 0, {0}, NULL};
+        else if (g->lead_gen == GEN_BELL)
+            *pr = (TrackPreset){GEN_BELL, 32, 69, 2, 40, (uint8_t)(vel - 15), 100, 2, 4, 10, EVO_PITCH | EVO_VEL, 25, 1, 3,
+                                SH_NONE, 0, {0}, NULL};
+        else if (g->lead_gen == GEN_TURING)
+            *pr = (TrackPreset){GEN_TURING, (uint8_t)len, 62, 1, 40, (uint8_t)vel, 85, 0, 4, 10, EVO_REGEN | EVO_PROB, 0, 2, 7,
+                                SH_NONE, 15, {1, g->lead_density, 4, 16}, NULL};
+        else
+            *pr = (TrackPreset){GEN_MOTIF, 32, 64, 1, 70, (uint8_t)vel, 90, 0, 4, 10, EVO_PITCH | EVO_RHYTHM, 30, 2, 10,
+                                SH_NONE, 15, {4, 4, g->lead_density, 2}, NULL};
+        if (LEAD_TPL[style_idx(st)] && (pr->gen == GEN_MOTIF || pr->gen == GEN_TURING)) {
+            pr->shape = SH_TEMPLATE;
+            pr->tpl = LEAD_TPL[style_idx(st)];
+            pr->p[2] = 9;   /* the template takes notes away: the motif itself stays full */
+        }
+        co->rest = 10;
+        break;
+    case ROLE_TEXTURE:
+        *pr = (TrackPreset){GEN_BELL, 27, 72, 2, 100, 50, 100, 2, 8, 10, EVO_PITCH | EVO_VEL, 20, 0, 3,
+                            SH_NONE, 15, {2, g->tex, 2, 6}, NULL};
+        co->swell = 8;
+        co->swell_depth = 30;
+        co->rest = 20;
+        break;
+    default:   /* DRUMS, PERC */
+        *pr = drum_part_preset(4, 8 + e);
+        *harm = HARM_OFF;
+        break;
+    }
+}
+
+static int styles_ready;
+/* The profile genres' four parts for NEW FROM STYLE, from their instruments. */
+static void ensure_styles(void) {
+    if (styles_ready) return;
+    styles_ready = 1;
+    for (int st = STYLE_FIRST_PROFILE; st < STYLE_COUNT; st++) {
+        const Profile *g = &PROFILE[st];
+        STYLE_SET[st].bpm = g->bpm;
+        STYLE_SET[st].scale = g->scale;
+        STYLE_SET[st].root = g->root;
+        STYLE_SET[st].swing = g->swing;
+        for (int k = 0; k < STYLE_PARTS; k++) {
+            int harm;
+            role_preset(st, k < 3 ? g->part_role[k] : ROLE_DRUMS, &STYLE_SET[st].t[k], &STYLE_COLOUR[st][k], &harm);
+            PART_NAMES[st][k] = g->parts[k];
+        }
+    }
+}
+
+
+/* Track t from a preset: generator, length, steps, evolution and colour. */
+static void preset_to_track(Seq *s, int t, int st, int part, const TrackPreset *pr, const TrackColour *co, int harm) {
+    SeqTrack *tr = &s->track[t];
+    tr->style = (uint8_t)st;
+    tr->part = (uint8_t)part;
+    tr->len = pr->len;
+    tr->gen.base = pr->base;
+    tr->gen.span = pr->span;
+    for (int i = 0; i < SEQ_STEPS; i++)
+        tr->step[i] = (SeqStep){0, (uint8_t)gen_snap_note(s, pr->base), pr->vel, pr->gate, pr->prob, 0, pr->hold, 0, {0}, 0, 0};
+    gen_set_type(s, t, pr->gen);
+    for (int k = 0; k < gen_param_count(pr->gen); k++)
+        if (pr->setp & (1 << k))
+            tr->gen.p[k] = (uint8_t)(pr->p[k] < gen_param_min(pr->gen, k) ? gen_param_min(pr->gen, k) :
+                                     pr->p[k] > gen_param_max(pr->gen, k) ? gen_param_max(pr->gen, k) : pr->p[k]);
+    if (pr->gen == GEN_FOLLOW && (pr->setp & 1))   /* a style's FOLLOW source is in the track's own page (T5-T8 follow T5-T8) */
+        tr->gen.p[0] = (uint8_t)(tr->gen.p[0] + (t / SEQ_BANK) * SEQ_BANK);
+    tr->evo = (EvolveSettings){pr->every, pr->amount, pr->kinds, pr->pull, pr->min_hits, pr->max_hits};
+    tr->chain_len = 0;
+    tr->has_anchor = 0;
+    tr->chord = co->chord;
+    tr->swell = co->swell;
+    tr->swell_depth = co->swell_depth;
+    tr->rest = co->rest;
+    tr->rest_left = 0;
+    tr->harm_mode = (uint8_t)harm;
+}
+
+/* The progression a single instrument writes to: the same for every track of
+ * a song in this key (so bass and keys agree), the tonic when HARMONY moves it. */
+static const int8_t *role_prog(const Seq *s, int st) {
+    static const int8_t TONIC[4] = {0, 0, 0, 0};
+    if (s->harm || !style_has_chords(st)) return TONIC;
+    return PROGS[((unsigned)s->root + (unsigned)s->scale * 5u) % NPROGS];
+}
+
+int style_role_apply(Seq *s, int t, int style, int role) {
+    ensure_styles();
+    if (t < 0 || t >= SEQ_TRACKS || role <= ROLE_ASIS || role >= ROLE_COUNT) return -1;
+    SeqTrack *tr = &s->track[t];
+    if (tr->locked) return -1;
+    int st = style_idx(style);
+    if (role == ROLE_DRUMS || role == ROLE_PERC) {
+        if (tr->type != TRACK_DRUMS) seq_track_type(s, t, TRACK_DRUMS);
+        int sty[SEQ_TRACKS], part[SEQ_TRACKS];
+        for (int k = 0; k < SEQ_TRACKS; k++) { sty[k] = STYLE_KEEP; part[k] = k % STYLE_PARTS; }
+        sty[t] = st == STYLE_BLANK ? STYLE_MELODIC : st;
+        part[t] = STYLE_PARTS - 1;
+        style_apply_tracks(s, s->style, sty, part);
+        memset(tr->euc_hits, 0, sizeof tr->euc_hits);
+        memset(tr->euc_rot, 0, sizeof tr->euc_rot);
+        tr->drum_mute = 0;
+        if (role == ROLE_PERC) {   /* shaker, congas, rim and bell around the main kit */
+            const Profile *g = &PROFILE[st];
+            static const uint8_t LANE[4] = {L_HATCL, L_TOM, L_RIM, L_BELL}, ROT[4] = {1, 3, 6, 10};
+            for (int k = 0; k < 4; k++) {
+                tr->euc_hits[LANE[k]] = (uint8_t)(g->perc[k] * tr->len / 16);
+                tr->euc_rot[LANE[k]] = ROT[k];
+            }
+            tr->drum_mute = (uint8_t)((1 << L_KICK) | (1 << L_SNARE) | (1 << L_HATOP) | (1 << L_CLAP));
+            gen_drum_roll(s, t);
+            for (int l = 0; l < SEQ_LANES; l++)
+                if (tr->drum_mute & (1 << l)) memset(tr->drum.vel[l], 0, sizeof tr->drum.vel[l]);
+        }
+        return 0;
+    }
+    if (tr->type == TRACK_DRUMS) seq_track_type(s, t, TRACK_NOTES);
+    TrackPreset pr;
+    TrackColour co;
+    int harm;
+    role_preset(st == STYLE_BLANK ? STYLE_MELODIC : st, role, &pr, &co, &harm);
+    int part = role == ROLE_BASS ? 0 : role == ROLE_KEYS || role == ROLE_PADS || role == ROLE_STAB ? 1 : 2;
+    preset_to_track(s, t, st, part, &pr, &co, harm);
+    gen_apply(s, t);
+    apply_template(s, t, &pr, role_prog(s, st));
+    if (tr->evo.pull) gen_set_anchor(s, t);
+    return 0;
+}
+
 int style_apply_tracks(Seq *s, int lead, const int style[SEQ_TRACKS], const int part[SEQ_TRACKS]) {
+    ensure_styles();
     lead = style_idx(lead);
     int st[SEQ_TRACKS], pt[SEQ_TRACKS], kept = 0, changed = 0, chords = 0;
     for (int t = 0; t < SEQ_TRACKS; t++) {
@@ -647,7 +995,7 @@ int style_apply_tracks(Seq *s, int lead, const int style[SEQ_TRACKS], const int 
         /* An empty T5-T8 left as it is doesn't count as kept, so a new style on
          * T1-T4 still brings its tempo and key when the second page is unused. */
         kept += st[t] == STYLE_KEEP && (t < SEQ_BANK || (s->track[t].type == TRACK_DRUMS ? seq_drum_hits(&s->track[t]) : gen_hits(s, t)));
-        chords |= st[t] == STYLE_MELODIC || st[t] == STYLE_HIPHOP || st[t] == STYLE_HOUSE || st[t] == STYLE_FUNK;
+        chords |= st[t] != STYLE_KEEP && style_has_chords(st[t]);
     }
     s->style = lead;
     if (!kept && lead != STYLE_BLANK) {   /* a fresh start: the MUSIC STYLE's tempo and key */
@@ -656,39 +1004,15 @@ int style_apply_tracks(Seq *s, int lead, const int style[SEQ_TRACKS], const int 
         seq_set_scale(s, STYLE_SET[lead].scale, STYLE_SET[lead].root, 0);
     }
     for (int t = 0; t < SEQ_TRACKS; t++) {
-        SeqTrack *tr = &s->track[t];
         if (st[t] == STYLE_KEEP) continue;
         changed++;
         if (st[t] == STYLE_BLANK) { blank_track(s, t); continue; }
         const TrackPreset *pr = &STYLE_SET[st[t]].t[pt[t]];
-        tr->style = (uint8_t)st[t];
-        tr->part = (uint8_t)pt[t];
-        tr->len = pr->len;
-        tr->gen.base = pr->base;
-        tr->gen.span = pr->span;
-        for (int i = 0; i < SEQ_STEPS; i++)
-            tr->step[i] = (SeqStep){0, (uint8_t)gen_snap_note(s, pr->base), pr->vel, pr->gate, pr->prob, 0, pr->hold, 0, {0}, 0, 0};
-        gen_set_type(s, t, pr->gen);
-        for (int k = 0; k < gen_param_count(pr->gen); k++)
-            if (pr->setp & (1 << k))
-                tr->gen.p[k] = (uint8_t)(pr->p[k] < gen_param_min(pr->gen, k) ? gen_param_min(pr->gen, k) :
-                                         pr->p[k] > gen_param_max(pr->gen, k) ? gen_param_max(pr->gen, k) : pr->p[k]);
-        if (pr->gen == GEN_FOLLOW && (pr->setp & 1))   /* a style's FOLLOW source is in the track's own page (T5-T8 follow T5-T8) */
-            tr->gen.p[0] = (uint8_t)(tr->gen.p[0] + (t / SEQ_BANK) * SEQ_BANK);
-        tr->evo = (EvolveSettings){pr->every, pr->amount, pr->kinds, pr->pull, pr->min_hits, pr->max_hits};
-        tr->chain_len = 0;
-        tr->has_anchor = 0;
-        const TrackColour *co = &STYLE_COLOUR[st[t]][pt[t]];
-        tr->chord = co->chord;
-        tr->swell = co->swell;
-        tr->swell_depth = co->swell_depth;
-        tr->rest = co->rest;
-        tr->rest_left = 0;
-        {   /* FOLLOW HARMONY: bass parts play the chord's root, drum parts stay, the rest move with it */
-            const char *pn = PART_NAMES[st[t]][pt[t]];
-            tr->harm_mode = style_part_is_drums(st[t], pt[t]) ? HARM_OFF
-                          : strcmp(pn, "BASS") == 0 || strcmp(pn, "SUB") == 0 ? HARM_ROOT : HARM_MOVE;
-        }
+        /* FOLLOW HARMONY: bass parts play the chord's root, drum parts stay, the rest move with it */
+        const char *pn = PART_NAMES[st[t]][pt[t]];
+        int harm = style_part_is_drums(st[t], pt[t]) ? HARM_OFF
+                 : strcmp(pn, "BASS") == 0 || strcmp(pn, "SUB") == 0 ? HARM_ROOT : HARM_MOVE;
+        preset_to_track(s, t, st[t], pt[t], pr, &STYLE_COLOUR[st[t]][pt[t]], harm);
     }
     /* Generate in order, so FOLLOW (techno bass) reads a finished kick and the
      * melodic answer reads a finished call. */
@@ -1153,6 +1477,7 @@ void gen_roll(Seq *s, int t) {
         g->state = top | reg;
     }
     gen_apply(s, t);
+    ensure_styles();
     /* A style's drum part on a note track rolls a new kit pattern. */
     const SeqTrack *tr = &s->track[t];
     const TrackPreset *pr = &STYLE_SET[style_idx(tr->style)].t[part_idx(tr->part)];

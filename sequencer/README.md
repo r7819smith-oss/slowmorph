@@ -338,7 +338,8 @@ you were on. Rows:
 
 - *Back to editing*
 - *Music style*: AMBIENT (default), TECHNO, MELODIC, BLANK, DRONE, HIP HOP,
-  DRUM N BASS, HOUSE, TRIP HOP or FUNK. Changing it sets the T1-T4 rows below to
+  DRUM N BASS, HOUSE, TRIP HOP, FUNK, DEEP HOUSE, DUB TECHNO, TRANCE,
+  SYNTHWAVE, LO-FI, UK GARAGE or REGGAE. Changing it sets the T1-T4 rows below to
   that style, and the T5-T8 rows of tracks that already have notes (empty
   T5-T8 stay KEEP, so they are never filled by surprise).
 - *T1 ... T8*: what each track gets from *New from style* (T5-T8 can take any
@@ -347,7 +348,10 @@ you were on. Rows:
   KICK, HATS, BASS, STAB; MELODIC BASS, ARP, CALL, ANSWER; DRONE BASS, PAD,
   DRIFT, BELLS; HIP HOP BASS, KEYS, LEAD, DRUMS; DRUM N BASS SUB, PAD, STAB,
   DRUMS; HOUSE BASS, CHORDS, LEAD, DRUMS; TRIP HOP BASS, PAD, BELLS, DRUMS;
-  FUNK BASS, KEYS, LEAD, DRUMS),
+  FUNK BASS, KEYS, LEAD, DRUMS; DEEP HOUSE BASS, CHORDS, LEAD, DRUMS; DUB
+  TECHNO SUB, CHORD, DRIFT, DRUMS; TRANCE and SYNTHWAVE BASS, ARP, LEAD,
+  DRUMS; LO-FI BASS, KEYS, MELODY, DRUMS; UK GARAGE BASS, ORGAN, LEAD, DRUMS;
+  REGGAE BASS, SKANK, MELODY, DRUMS),
   or BLANK (an empty MANUAL track). Left/right steps through the parts, hold
   Y + left/right jumps to the next style. A drum track shows "STYLE KIT": it
   gets that style's drum kit whatever the part. So you can have techno drums
@@ -392,6 +396,16 @@ you were on. Rows:
   little swing (a syncopated root-and-fifth bass off the one, short
   seventh-chord stabs on the progression, a short motif lead that rests,
   drums with ghost snares, 16th hats and a cowbell).
+  The genres from DEEP HOUSE on are built from a genre profile, with a rhythm
+  template for the bass, keys and stabs so they sound like the genre: DEEP
+  HOUSE (122, D dorian, offbeat bass, minor-seventh chords off the beat,
+  shuffled hats); DUB TECHNO (120, F minor, a held sub, one chord stab and its
+  echoes, soft 4/4); TRANCE (138, A minor, rolling offbeat 16th bass, 8th-note
+  gated chords, 16th arp, open hat on the offbeat); SYNTHWAVE (100, E minor,
+  driving 8th or 16th bass, held chords, a big snare on 2 and 4); LO-FI (80,
+  F dorian, heavy swing, lazy seventh chords, soft boom bap); UK GARAGE (132,
+  G minor, 2-step kick, shuffled 16ths, organ stabs, choppy bass); REGGAE (75,
+  A minor, one-drop drums, offbeat skank, a bass with space in it).
 - *Pattern save*: A opens the **Pattern save page** (below), the 8 stored
   patterns of the current track (called SLOTS before).
 - *Song save*: A opens the **Song save page** (below), 8 saved whole
@@ -684,9 +698,11 @@ Ableton is the clock by default (Genvolve follows its tempo, Start, Stop and
 song position); Genvolve can be the clock instead. It is controlled with
 the mouse and keyboard: menus, number boxes and faders. Select a track to
 open its piano roll (note tracks) or its eight drum lanes (drum tracks).
-Each track can be given an INSTRUMENT (DRUMS, BASS, PADS, SYNTH, LEAD) and
-its own STYLE on the TRACK card, e.g. BASS in FUNK under PADS in AMBIENT:
-the pair picks the generator, range, note lengths and evolution. Hovering
+Each track can be given an INSTRUMENT (DRUMS, PERC, BASS, KEYS, STAB, PADS,
+ARP, SYNTH, LEAD, TEXTURE) and its own STYLE on the TRACK card, e.g. BASS in
+FUNK under PADS in AMBIENT: every genre has its own recipe for every
+instrument (generator, register, rhythm template, note lengths, chords,
+evolution), so nothing is borrowed from another genre. Hovering
 over anything explains it in the box at the bottom. To build an arrangement
 in Ableton, EXPORT MIDI writes exactly N bars of the pattern as .mid files
 (one per track) to drop into clips, and the LOOP pill says how many bars the

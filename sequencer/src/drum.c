@@ -177,7 +177,8 @@ void seq_audition(Seq *s, int ch, int note, int vel) {
 typedef struct { uint8_t k; int8_t first; uint8_t vlo, vhi, plo, phi, ghost; uint16_t pat[3]; } LanePart;
 
 #define S(n) (1u << (n))
-enum { KIT_AMBIENT, KIT_TECHNO, KIT_MELODIC, KIT_HIPHOP, KIT_DNB, KIT_HOUSE, KIT_TRIPHOP, KIT_FUNK, KIT_COUNT };
+enum { KIT_AMBIENT, KIT_TECHNO, KIT_MELODIC, KIT_HIPHOP, KIT_DNB, KIT_HOUSE, KIT_TRIPHOP, KIT_FUNK,
+       KIT_DEEPHOUSE, KIT_DUBTECHNO, KIT_TRANCE, KIT_SYNTHWAVE, KIT_LOFI, KIT_GARAGE, KIT_REGGAE, KIT_COUNT };
 /* Lanes: KICK, SNARE, HAT CL, HAT OP, CLAP, RIM, TOM, BELL. */
 static const LanePart KIT[KIT_COUNT][SEQ_LANES] = {
     /* Ambient (also DRONE and BLANK): very sparse and soft, nearly all left to
@@ -276,6 +277,89 @@ static const LanePart KIT[KIT_COUNT][SEQ_LANES] = {
         {0, 0, 0, 0, 0, 0, 0, {0}},
         {0, 0, 50, 60, 10, 25, 0, {S(10)}},
     },
+    /* Deep house: four on the floor, a soft clap on 2 and 4, shuffled 16th
+     * hats (the style's swing), an open hat on the offbeats, a rim now and then. */
+    [KIT_DEEPHOUSE] = {
+        {0, 0, 105, 120, 100, 100, 0, {S(0) | S(4) | S(8) | S(12)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 40, 70, 70, 95, 0, {0xFFFF, S(1) | S(3) | S(5) | S(7) | S(9) | S(11) | S(13) | S(15)}},
+        {0, 0, 65, 80, 85, 100, 0, {S(2) | S(6) | S(10) | S(14)}},
+        {0, 0, 80, 95, 100, 100, 0, {S(4) | S(12)}},
+        {0, 0, 40, 55, 30, 55, 0, {S(7) | S(15), S(3) | S(10)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+    },
+    /* Dub techno: a soft, round 4/4, offbeat hats, a rim echoing off the beat. */
+    [KIT_DUBTECHNO] = {
+        {0, 0, 95, 110, 100, 100, 0, {S(0) | S(4) | S(8) | S(12)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 55, 70, 90, 100, 0, {S(2) | S(6) | S(10) | S(14)}},
+        {0, 0, 50, 65, 30, 50, 0, {S(14)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 40, 60, 40, 70, 0, {S(3) | S(11), S(7) | S(13), S(3) | S(6) | S(11)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+    },
+    /* Trance: four on the floor, a clap on 2 and 4, an open hat on every
+     * offbeat, 16th closed hats, a fill on the last beat now and then. */
+    [KIT_TRANCE] = {
+        {0, 0, 115, 125, 100, 100, 0, {S(0) | S(4) | S(8) | S(12)}},
+        {0, 0, 70, 90, 30, 50, 0, {S(13) | S(14) | S(15)}},
+        {0, 0, 50, 70, 80, 100, 0, {0xFFFF}},
+        {0, 0, 85, 100, 100, 100, 0, {S(2) | S(6) | S(10) | S(14)}},
+        {0, 0, 100, 110, 100, 100, 0, {S(4) | S(12)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 50, 60, 15, 25, 0, {S(0)}},
+    },
+    /* Synthwave: kick on 1 and 3 (and the odd "and"), a big snare on 2 and 4
+     * with the clap on it, straight 8th hats, a tom fill at the end of the bar. */
+    [KIT_SYNTHWAVE] = {
+        {0, 0, 110, 125, 100, 100, 0, {S(0) | S(8), S(0) | S(8) | S(10), S(0) | S(6) | S(8)}},
+        {0, 0, 110, 125, 100, 100, 0, {S(4) | S(12)}},
+        {0, 0, 60, 80, 90, 100, 0, {S(0) | S(2) | S(4) | S(6) | S(8) | S(10) | S(12) | S(14)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 90, 105, 100, 100, 0, {S(4) | S(12)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 80, 100, 15, 30, 0, {S(13) | S(14) | S(15)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+    },
+    /* Lo-fi: a lazy, soft boom bap: kick on the one and late in the bar, snare
+     * (or rim) on 2 and 4, swung 8th hats with dropped ones. */
+    [KIT_LOFI] = {
+        {0, 0, 85, 105, 100, 100, 0, {S(0) | S(10), S(0) | S(7) | S(10), S(0) | S(9) | S(11)}},
+        {0, 0, 75, 95, 100, 100, 0, {S(4) | S(12)}},
+        {0, 0, 35, 60, 60, 95, 0, {S(0) | S(2) | S(4) | S(6) | S(8) | S(10) | S(12) | S(14)}},
+        {0, 0, 40, 55, 15, 30, 0, {S(14)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 40, 55, 20, 40, 0, {S(12), S(4)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+    },
+    /* UK garage: 2-step: kick on the one and the "a" of 3, snare on 2 and 4,
+     * shuffled 16th hats (the swing), an open hat on the offbeats, rim shots. */
+    [KIT_GARAGE] = {
+        {0, 0, 110, 125, 100, 100, 0, {S(0) | S(10), S(0) | S(9), S(0) | S(7) | S(10)}},
+        {0, 0, 105, 120, 100, 100, 0, {S(4) | S(12)}},
+        {0, 0, 45, 75, 75, 100, 0, {0xFFFF, S(1) | S(2) | S(3) | S(5) | S(6) | S(7) | S(9) | S(10) | S(11) | S(13) | S(14) | S(15)}},
+        {0, 0, 60, 75, 60, 85, 0, {S(2) | S(6) | S(10) | S(14)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 50, 70, 40, 70, 0, {S(3) | S(13), S(7) | S(15)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+    },
+    /* Reggae one drop: no kick on the one; kick and rim shot together on 3,
+     * swung 8th hats, an open hat at the end of the bar now and then. */
+    [KIT_REGGAE] = {
+        {0, 0, 105, 120, 100, 100, 0, {S(8)}},
+        {0, 0, 90, 110, 20, 40, 0, {S(15)}},
+        {0, 0, 50, 75, 85, 100, 0, {S(0) | S(2) | S(4) | S(6) | S(8) | S(10) | S(12) | S(14)}},
+        {0, 0, 55, 70, 25, 45, 0, {S(14)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+        {0, 0, 95, 115, 100, 100, 0, {S(8)}},
+        {0, 0, 60, 80, 10, 25, 0, {S(14) | S(15)}},
+        {0, 0, 0, 0, 0, 0, 0, {0}},
+    },
 };
 #undef S
 
@@ -288,6 +372,13 @@ static int kit_for(int style) {
     case STYLE_HOUSE: return KIT_HOUSE;
     case STYLE_TRIPHOP: return KIT_TRIPHOP;
     case STYLE_FUNK: return KIT_FUNK;
+    case STYLE_DEEPHOUSE: return KIT_DEEPHOUSE;
+    case STYLE_DUBTECHNO: return KIT_DUBTECHNO;
+    case STYLE_TRANCE: return KIT_TRANCE;
+    case STYLE_SYNTHWAVE: return KIT_SYNTHWAVE;
+    case STYLE_LOFI: return KIT_LOFI;
+    case STYLE_GARAGE: return KIT_GARAGE;
+    case STYLE_REGGAE: return KIT_REGGAE;
     default: return KIT_AMBIENT;   /* AMBIENT, DRONE, BLANK */
     }
 }
