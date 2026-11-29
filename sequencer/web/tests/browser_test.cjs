@@ -189,6 +189,20 @@ const fakeMidi = () => {
   await page.click('#arradd');
   await page.waitForTimeout(100);
   ok((await page.$$('#arrlist .arow')).length === 1, 'ARRANGE tab: + ADD SECTION');
+  await page.click('#arrexport');
+  ok(await page.$eval('#xwhat', (e) => e.value) === 'song' && await page.$eval('#xbars', (e) => e.disabled), 'EXPORT SONG opens the export on WHOLE SONG');
+  await page.click('#xall');
+  await page.selectOption('#xmode', 'zip');
+  const [ds] = await Promise.all([page.waitForEvent('download'), page.click('#xgo')]);
+  ok(/song \d+ bars\.zip$/.test(ds.suggestedFilename()), `song export: ${ds.suggestedFilename()}`);
+  await page.selectOption('#xwhat', 'scenes');
+  const [dc] = await Promise.all([page.waitForEvent('download'), page.click('#xgo')]);
+  const zc = fs.readFileSync(await dc.path());
+  const sn = [];
+  for (let p = 0; p + 30 < zc.length && zc.readUInt32LE(p) === 0x04034b50;) { const n = zc.readUInt16LE(26 + p), len = zc.readUInt32LE(18 + p); sn.push(zc.slice(p + 30, p + 30 + n).toString()); p += 30 + n + len; }
+  ok(sn.length === 8 && sn.every((n) => /^S1 T\d/.test(n)), `each scene as clips: ${sn.length} files (${sn[0]})`);
+  await page.selectOption('#xwhat', 'pattern');
+  await page.click('#xclose');
   await page.click('#arrlist .arow button[data-a="del"]');
   await page.waitForTimeout(100);
   ok((await page.$$('#arrlist .arow')).length === 0, 'and remove it');

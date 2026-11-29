@@ -2,7 +2,7 @@
 // code (genvolve.wasm, see core.js); this file draws it, takes the clicks and
 // talks Web MIDI.
 import { loadCore, spareCore, P, KIND, TRACKS, STEPS, LANES } from './core.js';
-import { renderTracks, writeMidi, writeZip, trackName } from './midifile.js';
+import { renderTracks, renderSong, renderScene, storedScenes, songBars, writeMidi, writeZip, trackName } from './midifile.js';
 import { Clock } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
@@ -514,6 +514,7 @@ function buildArrange() {
   $('arron').onchange = () => edit(() => core.x.gv_arr_set_on($('arron').checked ? 1 : 0));
   $('arrend').onchange = () => edit(() => core.x.gv_arr_set_end(Number($('arrend').value)));
   $('arradd').onclick = () => edit(() => core.x.gv_arr_insert(core.x.gv_arr_n()));
+  $('arrexport').onclick = exportSong;
   $('arrlist').addEventListener('change', (e) => {
     const r = e.target.closest('[data-i]');
     if (!r) return;
@@ -912,6 +913,8 @@ function loopText() {
 function openExport() {
   const n = core.x.gv_cycle_bars();
   $('xbars').value = String(n && n <= 64 ? n : 8);
+  if ($('xwhat').value === 'song' && !core.x.gv_arr_n()) $('xwhat').value = 'pattern';
+  exportWhat();
   buildExportTracks();
   drawExport();
   $('export').hidden = false;
@@ -921,6 +924,9 @@ function drawExport() {
   let t = n ? `The whole pattern repeats every ${n} bar${n > 1 ? 's' : ''} from Ableton's bar 1, so a clip of ${n} bar${n > 1 ? 's' : ''} (or a multiple) loops seamlessly.`
     : 'The tracks take more than 999 bars to line up again, because their lengths and rates differ. LOOP EVERY BARS makes them start again together every BARS bars.';
   if (varies) t += ' Evolution, chance, rests or shuffle are on, so each pass differs: the file is one take of it.';
+  const what = $('xwhat').value;
+  if (what === 'song') t = `The whole song: ${core.x.gv_arr_n()} section${core.x.gv_arr_n() === 1 ? '' : 's'}, ${core.x.gv_arr_total()} bars from section 1, as one clip per track. Drop them at bar 1 in Ableton's Arrangement view.`;
+  else if (what === 'scenes') { const k = storedScenes(core).length; t = `${k} stored scene${k === 1 ? '' : 's'}, BARS bars each, a clip per track per scene. Put scene 1's files in Ableton's first row of clip slots, scene 2's in the next, and fire the rows as scenes.`; }
   setTxt($('xinfo'), t);
 }
 function safeName(s) { return s.replace(/[^A-Za-z0-9 _+-]+/g, '-').replace(/\s+/g, ' ').trim(); }
@@ -952,25 +958,55 @@ function saveBlob(name, data, type) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 }
+function exportWhat() {
+  const what = $('xwhat').value, song = what === 'song';
+  $('xbars').disabled = song;
+  if (song) $('xbars').value = String(Math.max(1, songBars(core)));
+  return what;
+}
 function exportMidi() {
-  const bars = Math.max(1, Math.min(256, parseInt($('xbars').value, 10) || 1));
+  const what = exportWhat();
+  let bars = Math.max(1, Math.min(256, parseInt($('xbars').value, 10) || 1));
   const want = tickedTracks();
   if (!want.length) { say('TICK AT LEAST ONE TRACK TO EXPORT'); return; }
-  const { byTrack, end } = renderTracks(core, spare, bars, want);
   const styles = core.styles(), bpm = core.bpm();
   const style = styles[core.x.gv_style()] || 'GENVOLVE';
-  const tracks = want.map((t) => ({ t, name: trackName(core, styles, t), events: byTrack.get(t) || [] }));
   const mode = $('xmode').value;
-  const empty = tracks.filter((tr) => !tr.events.length).map((tr) => `T${tr.t + 1}`);
-  if (mode === 'one') {
-    saveBlob(`Genvolve ${style} ${bars} bars.mid`, writeMidi(tracks, bpm, end, `Genvolve ${style}`), 'audio/midi');
+  // takes: [{ prefix, byTrack, end }], one per file set
+  let takes, label;
+  if (what === 'song') {
+    if (!core.x.gv_arr_n()) { say('NO ARRANGEMENT YET: ADD SECTIONS ON THE ARRANGE TAB'); return; }
+    const r = renderSong(core, spare, want);
+    bars = r.bars;
+    takes = [{ prefix: '', byTrack: r.byTrack, end: r.end }];
+    label = `Genvolve ${style} song ${bars} bars`;
+  } else if (what === 'scenes') {
+    const ks = storedScenes(core);
+    if (!ks.length) { say('NO SCENES STORED YET: STORE SOME ON THE LIVE TAB'); return; }
+    takes = ks.map((k) => ({ prefix: `S${k + 1} `, ...renderScene(core, spare, k, bars, want) }));
+    label = `Genvolve ${style} ${ks.length} scenes ${bars} bars`;
   } else {
-    const files = tracks.map((tr) => ({ name: `${safeName(tr.name)} ${bars} bars.mid`, data: writeMidi([tr], bpm, end, tr.name) }));
-    if (mode === 'zip') saveBlob(`Genvolve ${style} ${bars} bars.zip`, writeZip(files), 'application/zip');
-    else files.forEach((f, k) => setTimeout(() => saveBlob(f.name, f.data, 'audio/midi'), k * 250));
+    const r = renderTracks(core, spare, bars, want);
+    takes = [{ prefix: '', byTrack: r.byTrack, end: r.end }];
+    label = `Genvolve ${style} ${bars} bars`;
   }
-  const what = mode === 'zip' ? `A .ZIP OF ${tracks.length} TRACK${tracks.length > 1 ? 'S' : ''}` : mode === 'one' ? 'ONE MIDI FILE' : `${tracks.length} MIDI FILES`;
-  say(`EXPORTED ${bars} BARS: ${what} IN DOWNLOADS${empty.length ? ` (NO NOTES IN ${empty.join(' ')})` : ''}`);
+  const empty = new Set(), files = [];
+  for (const tk of takes) {
+    const tracks = want.map((t) => ({ t, name: tk.prefix + trackName(core, styles, t), events: tk.byTrack.get(t) || [] }));
+    tracks.filter((tr) => !tr.events.length).forEach((tr) => empty.add(`T${tr.t + 1}`));
+    if (mode === 'one') files.push({ name: `${tk.prefix}${label}.mid`, data: writeMidi(tracks, bpm, tk.end, `${tk.prefix}Genvolve ${style}`) });
+    else tracks.forEach((tr) => files.push({ name: `${safeName(tr.name)} ${bars} bars.mid`, data: writeMidi([tr], bpm, tk.end, tr.name) }));
+  }
+  if (mode === 'zip' || (mode === 'one' && files.length > 1)) saveBlob(`${label}.zip`, writeZip(files), 'application/zip');
+  else files.forEach((f, k) => setTimeout(() => saveBlob(f.name, f.data, 'audio/midi'), k * 250));
+  const n = files.length, kind = mode === 'zip' || (mode === 'one' && n > 1) ? `A .ZIP OF ${n} FILE${n > 1 ? 'S' : ''}` : `${n} MIDI FILE${n > 1 ? 'S' : ''}`;
+  const head = what === 'song' ? `THE SONG (${bars} BARS)` : what === 'scenes' ? `${takes.length} SCENES x ${bars} BARS` : `${bars} BARS`;
+  say(`EXPORTED ${head}: ${kind} IN DOWNLOADS${empty.size ? ` (NO NOTES IN ${[...empty].join(' ')})` : ''}`);
+}
+function exportSong() {
+  openExport();
+  $('xwhat').value = 'song';
+  exportWhat();
 }
 
 // ---------------------------------------------------------------- controls
@@ -1010,6 +1046,7 @@ function wire() {
   $('exportbtn').onclick = () => { if ($('export').hidden) openExport(); else $('export').hidden = true; };
   $('xclose').onclick = () => { $('export').hidden = true; };
   $('xgo').onclick = exportMidi;
+  $('xwhat').onchange = exportWhat;
   $('xall').onclick = () => $('xtracks').querySelectorAll('input').forEach((c) => { c.checked = true; });
   $('xnone').onclick = () => $('xtracks').querySelectorAll('input').forEach((c) => { c.checked = false; });
   $('xused').onclick = () => $('xtracks').querySelectorAll('input').forEach((c) => { c.checked = trackUsed(+c.dataset.t); });

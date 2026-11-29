@@ -2327,6 +2327,21 @@ gv_scene_* / gv_switch_in / gv_quant and gv_arr_*. Count-in, click, SONG
 LENGTH and the start mark are not in the browser (Ableton does those);
 song files and their queueing are not either.
 
+W22. Song export (PR 60): with the W21 arrangement (2 sections, 8 bars),
+    ARRANGE tab > EXPORT SONG: the export opens on WHAT: WHOLE SONG, BARS
+    shows 8 and is greyed out. DOWNLOAD (.ZIP): one 8-bar file per ticked
+    track. Drop them on bar 1 of Ableton's Arrangement view: scene 1 for 4
+    bars, scene 2 for 4 bars, the drum fill in bar 8. Then WHAT: EACH SCENE
+    AS CLIPS, BARS 4: the zip has S1 ... and S2 ... files; put S1's in the
+    first row of Session clip slots, S2's in the second, fire the rows.
+
+Song export (PR 60): renderTracks takes a `prep(spare)` that changes the
+spare copy before it plays. renderSong turns the arrangement on there and
+renders gv_arr_total() bars (at most 512) from section 1, whether it ends in
+LOOP or STOP; renderScene turns it off and recalls scene k (stopped, so it
+comes in at once). Per-track chains (TRACK > CHAIN) were already in the
+pattern export, since the spare plays the whole pattern from bar 1.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
