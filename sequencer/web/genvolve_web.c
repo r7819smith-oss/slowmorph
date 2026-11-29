@@ -272,15 +272,18 @@ EXPORT void gv_set_style(int k) { S.style = clampi(k, 0, style_count() - 1); }
  * comes from the chosen style. Saved as "wr TRACK ROLE STYLE" lines, which
  * the handheld skips. */
 
-/* NEW FROM STYLE in the browser: a whole 8-track band. T1-T4 get the
- * style's four parts (as on the handheld); T5-T8 get the genre's other
- * instruments (style_extra_role: e.g. DUB TECHNO PADS, PERC, SYNTH, ARP),
- * shown on their TRACK card as INSTRUMENT + STYLE. BLANK empties all 8. */
+/* NEW FROM STYLE in the browser: a whole 8-track band, the style's four
+ * parts plus the genre's other instruments (style_extra_role: e.g. DUB
+ * TECHNO PADS, PERC, SYNTH, ARP), placed by style_band: drums on T1, PERC on
+ * T5, the rest in order. Extras show on their TRACK card as INSTRUMENT +
+ * STYLE. BLANK empties all 8. */
 EXPORT void gv_new_from_style(void) {
-    int st[SEQ_TRACKS], part[SEQ_TRACKS];
+    int st[SEQ_TRACKS], part[SEQ_TRACKS], extra[SEQ_TRACKS], k[SEQ_TRACKS];
     for (int t = 0; t < SEQ_TRACKS; t++) {
+        extra[t] = S.style == STYLE_BLANK ? 0 : style_band(S.style, t, &k[t]);
+        if (S.style == STYLE_BLANK) k[t] = t % STYLE_PARTS;
         st[t] = S.style;
-        part[t] = t % STYLE_PARTS;
+        part[t] = extra[t] ? 0 : k[t];   /* an extra track is redone below */
     }
     snprintf(U.what, sizeof U.what, "NEW FROM STYLE");
     style_apply_tracks(&S, S.style, st, part);   /* all 8: tempo, key and swing come from the style */
@@ -288,8 +291,8 @@ EXPORT void gv_new_from_style(void) {
         if (S.track[t].locked) continue;
         ROLE[t] = ROLE_ASIS;
         RSTYLE[t] = (uint8_t)S.style;
-        if (t < SEQ_BANK || S.style == STYLE_BLANK) continue;
-        int rs, role = style_extra_role(S.style, t - SEQ_BANK, &rs);
+        if (!extra[t]) continue;
+        int rs, role = style_extra_role(S.style, k[t], &rs);
         if (role == ROLE_ASIS) continue;
         style_role_apply(&S, t, rs, role);
         ROLE[t] = (uint8_t)role;

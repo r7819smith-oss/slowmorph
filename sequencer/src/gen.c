@@ -972,6 +972,27 @@ int style_extra_role(int style, int k, int *style_out) {
     return EXTRA[st][k][0];
 }
 
+int style_band(int style, int t, int *k_out) {
+    int st = style_idx(style), slot[SEQ_TRACKS], drum = -1, perc = -1;
+    /* entries 0-3 are the style's parts, 4-7 its extra instruments */
+    for (int e = 0; e < SEQ_TRACKS; e++) {
+        int isdrum = e < STYLE_PARTS ? style_part_is_drums(st, e) : EXTRA[st][e - STYLE_PARTS][0] == ROLE_DRUMS;
+        if (isdrum && drum < 0) drum = e;
+        if (e >= STYLE_PARTS && EXTRA[st][e - STYLE_PARTS][0] == ROLE_PERC && perc < 0) perc = e;
+    }
+    for (int i = 0; i < SEQ_TRACKS; i++) slot[i] = -1;
+    if (drum >= 0) slot[0] = drum;            /* drums on T1 */
+    if (perc >= 0) slot[SEQ_BANK] = perc;     /* percussion on T5 */
+    for (int e = 0, i = 0; e < SEQ_TRACKS; e++) {   /* the rest in order: parts, then extras */
+        if (e == drum || e == perc) continue;
+        while (slot[i] >= 0) i++;
+        slot[i] = e;
+    }
+    int e = slot[t < 0 ? 0 : t >= SEQ_TRACKS ? SEQ_TRACKS - 1 : t];
+    if (k_out) *k_out = e % STYLE_PARTS;
+    return e >= STYLE_PARTS;
+}
+
 int style_role_apply(Seq *s, int t, int style, int role) {
     ensure_styles();
     if (t < 0 || t >= SEQ_TRACKS || role <= ROLE_ASIS || role >= ROLE_COUNT) return -1;

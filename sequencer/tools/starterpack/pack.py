@@ -15,7 +15,7 @@ GENRES = [
     T("TEXTURE", "Rare high notes that ring out", "glass"),
     T("LEAD", "Slow motif, two or three notes a bar", "rhodes"),
     T("ARP", "Gentle broken chords in the gaps", "fmpluck"),
-    T("PADS", "Darker layer an octave under T1", "wtpad", "DRONE"),
+    T("PADS", "Darker layer an octave under the other pad", "wtpad", "DRONE"),
     T("PERC", "Very sparse shaker and rim", "percsoft"),
     T("TEXTURE", "Field-recording air", "rain", "DRONE"),
   ]),

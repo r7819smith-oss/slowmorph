@@ -1,4 +1,8 @@
-"""Setup 1 of each genre: the exact Ableton preset to load on T1..T8.
+"""Setup 1 of each genre: the exact Ableton preset for each of Genvolve's 8.
+
+Listed in band order, NOT track order: the style's 4 parts (band.PARTS), then
+its 4 extra instruments (band.EXTRA). band.slots() puts them on T1-T8 (drums
+T1, PERC T5).
 
 Each entry is the file's place in Ableton's browser, as found on Roy's Mac
 (Live 12 Suite Core Library plus installed Packs), and an optional tip.
@@ -18,7 +22,7 @@ P = {
   ("Instruments/Electric/Piano & Keys/E-Piano MKI Mellow.adv", ""),
   ("Instruments/Collision/Mallets/Bells Glass.adv", ""),
   ("Instruments/Drift/Pad/Bloom Pad.adv", ""),
-  ("Instruments/Wavetable/Ambient & Evolving/Drifting Ambient Pad.adv", "Pan it away from T5."),
+  ("Instruments/Wavetable/Ambient & Evolving/Drifting Ambient Pad.adv", "Pan it away from the other pad."),
   PERC,
   ("Instruments/Wavetable/Ambient & Evolving/Tones From Nowhere.adv", "Keep it low in the mix."),
  ],
@@ -56,7 +60,7 @@ P = {
   ("Instruments/Analog/Bass/Smooth SQU Bass.adv", ""),
   ("Instruments/Wavetable/Guitar & Plucked/Arpeggiate Me.adv", ""),
   ("Instruments/Meld/Synth Lead/Flutish.adv", ""),
-  ("Instruments/Operator/Synth Lead/Sine Vibrato Lead.adv", "Pan it away from T3: call and answer."),
+  ("Instruments/Operator/Synth Lead/Sine Vibrato Lead.adv", "Pan it away from the CALL part: call and answer."),
   ("Instruments/Electric/Piano & Keys/E-Piano MKII Bright.adv", ""),
   ("Instruments/Drift/Pad/Morning Chorus Pad.adv", ""),
   ("Drums/Drum Machines/707 Core Kit.adg", KIT),
