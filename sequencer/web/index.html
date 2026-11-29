@@ -64,9 +64,12 @@
   <p class="xrow"><label data-help="How many bars to write, from bar 1. The file is exactly this long.">BARS <input type="number" id="xbars" min="1" max="256" value="4"></label>
     <button id="xcycle" data-help="Set BARS to the length of the whole pattern.">WHOLE LOOP</button>
     <button id="xrealign" data-help="Make the pattern loop every BARS bars (1, 2, 4, 8, 16, 32 or 64): every track jumps back to its step 1 on that bar line. This is REALIGN ALL TRACKS on the SONG card. UNDO takes it back.">LOOP EVERY BARS</button>
-    <label data-help="On: one .mid per Ableton track (per MIDI channel), to drop into that track's clip slot. Off: one .mid with every track in it."><input type="checkbox" id="xsplit" checked> ONE FILE PER TRACK</label>
-    <button id="xgo" class="go" data-help="Write the MIDI files into your Downloads folder.">DOWNLOAD .MID</button></p>
-  <p>Drag each file from Downloads (or Ableton's browser) into a clip slot of the matching Ableton track. The clip is exactly BARS long and starts on the pattern's bar 1. Muted tracks are left out; solo works too.</p>
+    <label data-help="ZIP: one .mid per ticked track, all in one .zip (open it, then drag the files into Ableton). SEPARATE: one .mid per ticked track, each downloaded on its own. ONE FILE: every ticked track in a single .mid.">AS <select id="xmode">
+      <option value="zip">.ZIP, A FILE A TRACK</option><option value="split">SEPARATE FILES</option><option value="one">ONE FILE, ALL TRACKS</option></select></label>
+    <button id="xgo" class="go" data-help="Write the MIDI into your Downloads folder.">DOWNLOAD</button></p>
+  <p class="xrow" id="xtracks" data-help="Tick the tracks to export. Tracks with notes start ticked (muted ones don't). A ticked muted track is exported anyway."></p>
+  <p class="xrow"><button id="xall" data-help="Tick every track.">ALL</button><button id="xused" data-help="Tick the tracks that have notes and are not muted.">IN USE</button><button id="xnone" data-help="Untick every track.">NONE</button></p>
+  <p>Drag each file from Downloads (or Ableton's browser) into a clip slot of the matching Ableton track. Each file is one Genvolve track, exactly BARS long from the pattern's bar 1, even when two tracks share a MIDI channel. A .zip opens with a double-click in Finder.</p>
   <h2>OR RECORD IT LIVE IN ABLETON</h2>
   <ol>
     <li>Keep <b>ABLETON IS THE CLOCK</b>. Genvolve starts on Ableton's bar 1 (or where Ableton starts from) and stays on its bars.</li>

@@ -2,7 +2,7 @@
 // code (genvolve.wasm, see core.js); this file draws it, takes the clicks and
 // talks Web MIDI.
 import { loadCore, spareCore, P, KIND, TRACKS, STEPS, LANES } from './core.js';
-import { renderBars, writeMidi, channelNames } from './midifile.js';
+import { renderTracks, writeMidi, writeZip, trackName } from './midifile.js';
 import { Clock } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
@@ -618,6 +618,7 @@ function loopText() {
 function openExport() {
   const n = core.x.gv_cycle_bars();
   $('xbars').value = String(n && n <= 64 ? n : 8);
+  buildExportTracks();
   drawExport();
   $('export').hidden = false;
 }
@@ -629,25 +630,53 @@ function drawExport() {
   setTxt($('xinfo'), t);
 }
 function safeName(s) { return s.replace(/[^A-Za-z0-9 _+-]+/g, '-').replace(/\s+/g, ' ').trim(); }
+function trackUsed(t) {
+  const x = core.x;
+  if (x.gv_mute(t)) return false;
+  for (let i = 0; i < x.gv_len(t); i++) if (x.gv_step_on(t, i)) return true;
+  return false;
+}
+function buildExportTracks() {
+  const box = $('xtracks'), styles = core.styles();
+  box.innerHTML = '';
+  for (let t = 0; t < TRACKS; t++) {
+    const l = document.createElement('label');
+    l.className = 'xtrk';
+    l.dataset.help = `Export ${trackName(core, styles, t)} (MIDI channel ${core.x.gv_channel(t) + 1}${core.x.gv_mute(t) ? ', muted' : ''}${trackUsed(t) ? '' : ', no notes'}).`;
+    l.innerHTML = '<input type="checkbox"> <span></span>';
+    l.children[0].checked = trackUsed(t);
+    l.children[0].dataset.t = String(t);
+    l.children[1].textContent = trackName(core, styles, t);
+    box.appendChild(l);
+  }
+}
+function tickedTracks() { return [...$('xtracks').querySelectorAll('input')].filter((c) => c.checked).map((c) => +c.dataset.t); }
+function saveBlob(name, data, type) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([data], { type }));
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
 function exportMidi() {
   const bars = Math.max(1, Math.min(256, parseInt($('xbars').value, 10) || 1));
-  const { byCh, end } = renderBars(core, spare, bars);
-  const names = channelNames(core, core.styles());
-  const bpm = core.bpm();
-  const style = core.styles()[core.x.gv_style()] || 'GENVOLVE';
-  const tracks = [...byCh.keys()].sort((a, b) => a - b).map((ch) => ({ ch, name: names.get(ch) || `CH${ch + 1}`, events: byCh.get(ch) }));
-  if (!tracks.length) { say('NOTHING TO EXPORT: EVERY TRACK IS EMPTY OR MUTED'); return; }
-  const files = $('xsplit').checked
-    ? tracks.map((tr) => ({ name: `Genvolve ${safeName(tr.name)} ${bars} bars.mid`, data: writeMidi([tr], bpm, end, tr.name) }))
-    : [{ name: `Genvolve ${style} ${bars} bars.mid`, data: writeMidi(tracks, bpm, end, `Genvolve ${style}`) }];
-  files.forEach((f, k) => setTimeout(() => {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([f.data], { type: 'audio/midi' }));
-    a.download = f.name;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  }, k * 250));
-  say(`EXPORTED ${bars} BARS: ${files.length} MIDI FILE${files.length > 1 ? 'S' : ''} IN DOWNLOADS`);
+  const want = tickedTracks();
+  if (!want.length) { say('TICK AT LEAST ONE TRACK TO EXPORT'); return; }
+  const { byTrack, end } = renderTracks(core, spare, bars, want);
+  const styles = core.styles(), bpm = core.bpm();
+  const style = styles[core.x.gv_style()] || 'GENVOLVE';
+  const tracks = want.map((t) => ({ t, name: trackName(core, styles, t), events: byTrack.get(t) || [] }));
+  const mode = $('xmode').value;
+  const empty = tracks.filter((tr) => !tr.events.length).map((tr) => `T${tr.t + 1}`);
+  if (mode === 'one') {
+    saveBlob(`Genvolve ${style} ${bars} bars.mid`, writeMidi(tracks, bpm, end, `Genvolve ${style}`), 'audio/midi');
+  } else {
+    const files = tracks.map((tr) => ({ name: `${safeName(tr.name)} ${bars} bars.mid`, data: writeMidi([tr], bpm, end, tr.name) }));
+    if (mode === 'zip') saveBlob(`Genvolve ${style} ${bars} bars.zip`, writeZip(files), 'application/zip');
+    else files.forEach((f, k) => setTimeout(() => saveBlob(f.name, f.data, 'audio/midi'), k * 250));
+  }
+  const what = mode === 'zip' ? `A .ZIP OF ${tracks.length} TRACK${tracks.length > 1 ? 'S' : ''}` : mode === 'one' ? 'ONE MIDI FILE' : `${tracks.length} MIDI FILES`;
+  say(`EXPORTED ${bars} BARS: ${what} IN DOWNLOADS${empty.length ? ` (NO NOTES IN ${empty.join(' ')})` : ''}`);
 }
 
 // ---------------------------------------------------------------- controls
@@ -687,6 +716,9 @@ function wire() {
   $('exportbtn').onclick = () => { if ($('export').hidden) openExport(); else $('export').hidden = true; };
   $('xclose').onclick = () => { $('export').hidden = true; };
   $('xgo').onclick = exportMidi;
+  $('xall').onclick = () => $('xtracks').querySelectorAll('input').forEach((c) => { c.checked = true; });
+  $('xnone').onclick = () => $('xtracks').querySelectorAll('input').forEach((c) => { c.checked = false; });
+  $('xused').onclick = () => $('xtracks').querySelectorAll('input').forEach((c) => { c.checked = trackUsed(+c.dataset.t); });
   $('xcycle').onclick = () => { const n = core.x.gv_cycle_bars(); if (n) $('xbars').value = String(Math.min(256, n)); };
   $('loop').onclick = openExport;
   $('xrealign').onclick = () => {

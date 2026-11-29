@@ -5,7 +5,11 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadCore, P, PARAMS, KIND, TRACKS } from '../core.js';
 import { Clock } from '../clock.js';
-import { renderBars, writeMidi, channelNames } from '../midifile.js';
+import { renderBars, renderTracks, writeMidi, writeZip, channelNames } from '../midifile.js';
+import { writeFileSync, mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const wasm = readFileSync(fileURLToPath(new URL('../dist/genvolve.wasm', import.meta.url)));
 let fails = 0, passes = 0;
@@ -297,6 +301,32 @@ const MS_CLOCK = 60000 / (120 * 24);
     }
   }
   ok(okEnd && p === f.length, 'every track ends exactly on the last bar line');
+}
+
+// export by track: two tracks on one channel come out apart; zip opens
+{
+  const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;
+  x.gv_select(0, 0, 0); core.set(P.TYPE, 0); core.set(P.EVERY, 0); core.set(P.CHANNEL, 3);
+  x.gv_select(1, 0, 0); core.set(P.TYPE, 0); core.set(P.EVERY, 0); core.set(P.CHANNEL, 3);
+  ok(x.gv_channel(0) === 2 && x.gv_channel(1) === 2, 'T1 and T2 share channel 3');
+  x.gv_mute_toggle(2);   // T3 muted, but ticked: exported anyway
+  const ons = (list) => list.filter((e) => (e.m[0] & 0xF0) === 0x90 && e.m[2]);
+  const { byTrack, end } = renderTracks(core, spare, 2, [0, 1, 2]);
+  ok(end === 768 && byTrack.size === 3, 'three tracks rendered, 2 bars');
+  const n0 = ons(byTrack.get(0)).length, n1 = ons(byTrack.get(1)).length;
+  let want0 = 0, want1 = 0;
+  for (let i = 0; i < x.gv_len(0); i++) want0 += x.gv_step_on(0, i) ? 1 : 0;
+  ok(n0 > 0 && n1 > 0, `T1 ${n0} notes, T2 ${n1} notes, kept apart`);
+  ok(ons(byTrack.get(0)).every((e) => (e.m[0] & 15) === 2) && ons(byTrack.get(1)).every((e) => (e.m[0] & 15) === 2), 'each keeps its real channel 3');
+  ok(ons(byTrack.get(2)).length > 0, 'a ticked muted track is exported');
+  ok(x.gv_mute(2) && x.gv_channel(0) === 2, 'the playing core is unchanged');
+  const files = [0, 1, 2].map((t) => ({ name: `T${t + 1} test.mid`, data: writeMidi([{ name: `T${t + 1}`, events: byTrack.get(t) }], 120, end, 'x') }));
+  const zip = writeZip(files);
+  const dir = mkdtempSync(join(tmpdir(), 'gvzip'));
+  writeFileSync(join(dir, 'a.zip'), zip);
+  let listing = '';
+  try { listing = execFileSync('python3', ['-c', 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip(), [(i.filename, i.file_size) for i in z.infolist()])', join(dir, 'a.zip')]).toString(); } catch (e) { listing = String(e); }
+  ok(/^None /.test(listing) && listing.includes("'T1 test.mid'") && listing.includes("'T3 test.mid'"), `zip opens with 3 files, CRCs good (${listing.trim().slice(0, 80)})`);
 }
 
 console.log(`${passes} passed, ${fails} failed`);
