@@ -1,6 +1,7 @@
 # Genvolve in the browser (sequencer/web): builds the C core to WebAssembly,
 # runs the clock and settings tests in Node, then the page in headless
-# Chromium with a fake Web MIDI. The page itself is published by pages.yml.
+# Chromium with a fake Web MIDI: features, start-up with old or broken saved
+# data, and a soak run that catches crashes, leaks and runaway loops. The page itself is published by pages.yml.
 name: Genvolve browser build
 
 on:
@@ -36,3 +37,7 @@ jobs:
           npm install --no-save --prefix /tmp/pw playwright@1.49.1
           npx --prefix /tmp/pw playwright install --with-deps chromium
           NODE_PATH=/tmp/pw/node_modules node web/tests/browser_test.cjs
+      - name: Start-up with old and broken saved data
+        run: NODE_PATH=/tmp/pw/node_modules node web/tests/startup_test.cjs
+      - name: Soak test (plays 30 s while clicking round)
+        run: NODE_PATH=/tmp/pw/node_modules node web/tests/soak_test.cjs 30
