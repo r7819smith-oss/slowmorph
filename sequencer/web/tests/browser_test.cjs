@@ -300,6 +300,11 @@ const fakeMidi = () => {
   await page.click('#crgo');
   ok(await page.evaluate((b) => window.genvolve.core.save() !== b && /T3 ANSWERS T2/.test(document.getElementById('msg').textContent), before3), 'WRITE THE ANSWER: T3 answers T2');
   await page.click('#undo');
+  await page.selectOption('#grtmpl', '7');
+  await page.selectOption('#grwho', 'all');
+  await page.click('#grgo');
+  ok(await page.evaluate((b) => window.genvolve.core.save() !== b, before3) && /DRUNK ON EVERY TRACK/.test(await page.$eval('#msg', (e) => e.textContent)), 'GROOVE: DRUNK on every track');
+  await page.click('#undo');
   await page.keyboard.press('n');
 
   // one screen: on a laptop-sized window the page does not scroll; the

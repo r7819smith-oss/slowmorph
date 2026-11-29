@@ -730,5 +730,30 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(x.gv_respond(0, 0, 0, 0) === -1, 'a track cannot answer itself');
 }
 
+// GROOVE: MPC swing moves every second step late; ACCENTS; FLAT; drums get velocity
+{
+  const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  x.gv_select(0, 0, 0); core.set(P.LENGTH, 16);
+  for (let i = 0; i < 16; i++) x.gv_toggle(0, i);
+  x.gv_groove(0, 3, 100);
+  const nudge = (i) => { x.gv_select(0, i, 0); return core.param(P.NUDGE).value; };
+  ok(nudge(0) === 0 && nudge(1) === 8 && nudge(2) === 0 && nudge(3) === 8, `MPC 66%: every second step 8 ticks late (${[0, 1, 2, 3].map(nudge)})`);
+  const { byCh } = renderBars(core, spare, 1);
+  const t1 = (byCh.get(x.gv_channel(0)) || []).filter((e) => (e.m[0] & 0xF0) === 0x90 && e.m[2]).map((e) => e.t);
+  ok(t1[0] === 0 && t1[1] === 24 + 8 && t1[2] === 48, `and plays that way (${t1.slice(0, 4)})`);
+  x.gv_groove(0, 9, 100);
+  ok(nudge(1) === 0, 'FLAT puts the offsets back');
+  const v0 = x.gv_step_vel(0, 0), v1 = x.gv_step_vel(0, 1);
+  x.gv_groove(0, 8, 100);
+  ok(x.gv_step_vel(0, 0) > v0 && x.gv_step_vel(0, 1) < v1, 'ACCENTS: strong beat louder, off-beat softer');
+  x.gv_select(3, 0, 0); core.set(P.TYPE, 1);
+  x.gv_drum_toggle(3, 0, 0); x.gv_drum_toggle(3, 0, 1);
+  const d0 = x.gv_drum_vel(3, 0, 0), d1 = x.gv_drum_vel(3, 0, 1);
+  x.gv_groove(3, 8, 50);
+  ok(x.gv_drum_vel(3, 0, 0) === d0 + 9 && x.gv_drum_vel(3, 0, 1) === d1 - 7, `drum track: velocity feel at 50% (${d0}->${x.gv_drum_vel(3, 0, 0)}, ${d1}->${x.gv_drum_vel(3, 0, 1)})`);
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
