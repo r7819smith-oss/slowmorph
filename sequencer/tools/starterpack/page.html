@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genvolve Ableton starter pack</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday studio reference, calm and exact, kept open beside Ableton
+   IDEA Ableton's Session View: eight coloured track headers with a clip of advice under each
+   PICTURE the chosen setup as eight track strips (1-8) in clip colours, plus a drum pad map
+   COLOUR neutral studio grey ground, ink, eight clip colours for the tracks, orange for the selection
+   TYPE IBM Plex Sans Condensed for track names and headings + IBM Plex Sans for text
+   LAYOUT genre rail across the top, setup tabs, 4x2 track strips; one column of strips on a phone */
+:root{color-scheme:light dark;--bg:light-dark(#f4f4f2,#161617);--panel:light-dark(#ffffff,#222224);--line:light-dark(#d9d9d5,#36363a);--ink:light-dark(#1b1b1c,#ececea);--mute:light-dark(#5d5d60,#a3a3a8);--sel:light-dark(#e2620b,#ff8a33);--selink:light-dark(#fff,#161617);
+--c1:#ff7f3f;--c2:#f2c230;--c3:#7ccf4a;--c4:#2fc4b2;--c5:#4b9cf2;--c6:#9b7bf0;--c7:#ef6fb0;--c8:#e8524a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.cond{font-family:"IBM Plex Sans Condensed","IBM Plex Sans",system-ui,sans-serif}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(3vw,16px)}
+header{padding:28px 0 14px}
+h1{font-size:clamp(30px,4vw,42px);line-height:1.05;letter-spacing:-.02em;margin:0 0 8px;text-wrap:balance}
+.lede{margin:0;color:var(--mute);max-width:70ch}
+.bar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;margin-top:14px}
+.ed{display:flex;gap:0;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.ed button{border:0;border-right:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;font-size:14px;padding:0 14px;min-height:40px;cursor:pointer}
+.ed button:last-child{border-right:0}
+.ed button[aria-pressed=true]{background:var(--sel);color:var(--selink);font-weight:600}
+.lbl{font-size:14px;color:var(--mute)}
+nav.genres{display:flex;gap:6px;overflow-x:auto;padding:10px 0 12px;scrollbar-width:thin}
+nav.genres button{flex:none;border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:999px;font:600 15px "IBM Plex Sans Condensed",sans-serif;padding:0 14px;min-height:40px;cursor:pointer}
+nav.genres button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible{outline:3px solid var(--sel);outline-offset:2px}
+.ghead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 24px;align-items:end;padding:18px 0 10px;border-top:1px solid var(--line)}
+.ghead h2{font-size:clamp(28px,3.4vw,38px);line-height:1.05;margin:0}
+.meta{font-size:14px;color:var(--mute);margin-top:4px}
+.about{grid-column:1/-1;margin:0;max-width:75ch}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.tabs button{border:1px solid var(--line);background:var(--panel);color:var(--ink);border-radius:8px;font:inherit;font-size:15px;padding:6px 14px;min-height:44px;cursor:pointer;text-align:left}
+.tabs button b{font-family:"IBM Plex Sans Condensed",sans-serif;font-weight:600}
+.tabs button[aria-pressed=true]{border-color:var(--sel);box-shadow:inset 0 -3px 0 var(--sel)}
+.idea{margin:0 0 12px;font-size:17px}
+.strips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.strip{background:var(--panel);border:1px solid var(--line);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
+.strip .top{display:flex;align-items:baseline;gap:8px;padding:7px 10px;color:#141414;background:var(--c)}
+.strip .num{font:700 20px "IBM Plex Sans Condensed",sans-serif}
+.strip .role{font:700 17px "IBM Plex Sans Condensed",sans-serif;letter-spacing:.01em}
+.strip .sty{margin-left:auto;font:600 12px "IBM Plex Sans Condensed",sans-serif;background:rgba(255,255,255,.55);border-radius:4px;padding:1px 6px;white-space:nowrap}
+.strip .body{padding:10px 10px 12px;display:flex;flex-direction:column;gap:8px;flex:1}
+.ap{font-weight:600;font-size:15px;line-height:1.35}
+.snd{font-size:14.5px;line-height:1.45}
+.badge{display:inline-block;font:600 12px "IBM Plex Sans Condensed",sans-serif;border:1px solid currentColor;border-radius:4px;padding:0 5px;margin-left:4px;color:var(--mute);white-space:nowrap}
+.badge.Suite{color:var(--c6)}.badge.Standard{color:var(--c5)}
+.alt{font-size:13.5px;color:var(--mute);border-top:1px dashed var(--line);padding-top:6px;margin-top:auto}
+.tipbar{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between;margin:12px 0 0;padding:12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px}
+.tipbar p{margin:0;max-width:85ch}
+.copy{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:8px;font:inherit;font-size:14px;padding:0 14px;min-height:40px;cursor:pointer}
+h3{font-size:22px;margin:30px 0 10px}
+.scroll{overflow-x:auto;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font:600 14px "IBM Plex Sans Condensed",sans-serif;white-space:nowrap}
+tr:last-child td{border-bottom:0}
+td.t{font:700 15px "IBM Plex Sans Condensed",sans-serif;white-space:nowrap}
+td .r{font:600 13px "IBM Plex Sans Condensed",sans-serif}
+td .d{color:var(--mute)}
+th.on{box-shadow:inset 0 -3px 0 var(--sel)}
+.ref{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;margin:8px 0 40px}
+.ref ol{margin:0;padding-left:20px}.ref li{margin:0 0 6px}
+.pads{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;max-width:440px}
+.pad{aspect-ratio:1.25;border-radius:6px;border:1px solid var(--line);background:var(--panel);padding:6px 7px;display:flex;flex-direction:column;justify-content:space-between;font-size:13px}
+.pad b{font:600 14px "IBM Plex Sans Condensed",sans-serif}
+.pad span{color:var(--mute)}
+.pad.use{background:color-mix(in srgb,var(--pc) 30%,var(--panel));border-color:var(--pc)}
+.note{font-size:13.5px;color:var(--mute);margin:8px 0 0}
+footer{border-top:1px solid var(--line);padding:16px 0 32px;font-size:13.5px;color:var(--mute)}
+@media(max-width:1000px){.strips{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:760px){.ref{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.strips{grid-template-columns:minmax(0,1fr)}.ghead{grid-template-columns:minmax(0,1fr)}table{font-size:13px}th,td{padding:6px 6px}}
+@media(prefers-reduced-motion:no-preference){.strip{transition:transform .15s}.strips.fresh .strip{animation:pop .25s both}@keyframes pop{from{opacity:.3;transform:translateY(4px)}to{opacity:1;transform:none}}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Genre starter pack: Genvolve tracks 1-8 in Ableton</h1>
+  <p class="lede">Pick a genre and one of its setups. Each strip is a Genvolve track: set its INSTRUMENT and STYLE on the TRACK card, and load the sound on the Ableton MIDI track listening to that channel.</p>
+  <div class="bar">
+    <span class="lbl" id="edl">Your Live edition</span>
+    <div class="ed" role="group" aria-labelledby="edl" id="ed">
+      <button id="ed-All" data-e="All">Intro</button><button id="ed-Standard" data-e="Standard">Standard</button><button id="ed-Suite" data-e="Suite">Suite</button>
+    </div>
+    <span class="lbl" id="edhint"></span>
+  </div>
+  <nav class="genres" id="genres" aria-label="Genres"></nav>
+</header>
+<main>
+  <section id="genre"></section>
+  <h3 id="cmp-h">All setups side by side</h3>
+  <div class="scroll"><table id="cmp"></table></div>
+  <h3>Setting up Ableton</h3>
+  <div class="ref">
+    <div>
+      <ol>
+        <li>Make 8 MIDI tracks. Track N: <i>MIDI From</i> IAC Driver (Bus 1), channel <b>Ch. N</b>, Monitor <b>In</b>.</li>
+        <li>Load the sound from the strip with the same number. Name and colour the track to match, so the two screens agree.</li>
+        <li>In Genvolve, click the track name, then on the TRACK card set <b>INSTRUMENT</b> and <b>STYLE</b>. NEW PATTERN gives another take in the same recipe.</li>
+        <li>Two tracks can share a role (two PADS, two LEADs): give them different sounds and pan them apart.</li>
+        <li>Most mix tips use effects every edition has: Reverb, Echo, Auto Filter, Saturator, Chorus-Ensemble, Glue Compressor, Drum Buss, Utility.</li>
+      </ol>
+      <p class="note">Preset names move between Live versions, so each sound says which device and how to set it, with a word in quotes to type into the browser search.</p>
+    </div>
+    <div>
+      <div class="pads" id="pads" aria-label="Drum Rack pads used by Genvolve's GM drum map"></div>
+      <p class="note">Genvolve's GM drum map lands on these Drum Rack pads. A <b>DRUMS</b> track uses all eight. A <b>PERC</b> track plays only the coloured ones: put a shaker on F#1, a rim or clave on C#1, a conga on A1 and a bell or cowbell on C#2.</p>
+    </div>
+  </div>
+</main>
+<footer>Editions follow Ableton's current comparison page (Live 13): Standard adds Analog, Collision, Electric, Tension and the Grand Piano, Electric Keyboards, Session Drums, Orchestral Strings and Guitar and Bass packs; Suite adds Wavetable, Operator, Meld, Sampler, Granulator III and packs such as Drone Lab, Inspired by Nature, Lost and Found, Latin Percussion, Punch and Tilt and Voice Box. Live 12 splits a few of these differently: if a device is in your browser, use it. Made from sequencer/docs/ableton-starter-pack.md in the slowmorph repository.</footer>
+</div>
+<script>
+{
+const DATA = /*DATA*/[];
+const RANK = {All:0, Standard:1, Suite:2};
+const ED_NAME = {All:'Intro', Standard:'Standard', Suite:'Suite'};
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+const store = (k,v) => { try { if (v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v); } catch(e) { return null; } };
+let ed = store('gv-ed') || 'Suite';
+let gi = 0, si = 0;
+const fromHash = () => { const h = location.hash.slice(1); const i = DATA.findIndex(g => slug(g.name) === h); if (i >= 0) { gi = i; si = 0; } };
+const saved = store('gv-genre'); if (saved) { const i = DATA.findIndex(g => g.name === saved); if (i >= 0) gi = i; }
+fromHash();
+const short = s => s.split(':')[0].replace(/\s*\(.*$/,'').split(/,| = /)[0];
+const pick = t => (RANK[t.ed] > RANK[ed] && t.alt) ? {main:t.alt, other:t.sound, swapped:true} : {main:t.sound, other:t.alt, swapped:false};
+
+function renderGenres(){
+  document.getElementById('genres').innerHTML = DATA.map((g,i) =>
+    `<button id="g-${slug(g.name)}" data-i="${i}" aria-pressed="${i===gi}">${esc(g.name)}</button>`).join('');
+}
+function renderEd(){
+  for (const b of document.querySelectorAll('#ed button')) b.setAttribute('aria-pressed', b.dataset.e === ed);
+  document.getElementById('edhint').textContent = ed === 'Suite' ? 'Showing first picks.' : 'Sounds your edition lacks are swapped for the fallback.';
+}
+function trackText(g, s){
+  return `${g.name}: ${s.name} (STYLE ${g.style}, ${g.bpm} BPM)\n` + s.tracks.map(t => {
+    const p = pick(t);
+    return `T${t.n} ${t.role}${t.own ? '' : ' / '+t.style}: ${t.approach}. ${p.main}`;
+  }).join('\n') + `\nMix: ${s.tip}`;
+}
+function renderGenre(fresh){
+  const g = DATA[gi], s = g.setups[si];
+  const strips = s.tracks.map(t => {
+    const p = pick(t);
+    const needs = p.swapped ? '' : (t.ed !== 'All' ? `<span class="badge ${t.ed}">${ED_NAME[t.ed]}</span>` : '');
+    const alt = p.other ? `<div class="alt">${p.swapped ? 'With '+ED_NAME[t.ed]+': ' : 'Or, any edition: '}${esc(p.other)}</div>` : '';
+    return `<article class="strip" style="--c:var(--c${t.n})">
+      <div class="top"><span class="num">${t.n}</span><span class="role">${esc(t.role)}</span>${t.own ? '' : `<span class="sty">STYLE ${esc(t.style)}</span>`}</div>
+      <div class="body"><div class="ap">${esc(t.approach)}</div><div class="snd">${esc(p.main)}${needs}</div>${alt}</div></article>`;
+  }).join('');
+  document.getElementById('genre').innerHTML = `
+    <div class="ghead"><div><h2>${esc(g.name)}</h2><div class="meta">Genvolve STYLE ${esc(g.style)} · starts at ${g.bpm} BPM · ${g.setups.length} setups</div></div>
+    <p class="about">${esc(g.about)}</p></div>
+    <div class="tabs" role="group" aria-label="Setups">${g.setups.map((x,i) => `<button id="s-${i}" data-s="${i}" aria-pressed="${i===si}"><b>${i+1}. ${esc(x.name)}</b></button>`).join('')}</div>
+    <p class="idea">${esc(s.idea)}</p>
+    <div class="strips${fresh ? ' fresh' : ''}">${strips}</div>
+    <div class="tipbar"><p><b>Mix:</b> ${esc(s.tip)}</p><button class="copy" id="copy">Copy this setup</button></div>`;
+  const cmp = document.getElementById('cmp');
+  cmp.innerHTML = `<thead><tr><th>Track</th>${g.setups.map((x,i) => `<th class="${i===si?'on':''}">${i+1}. ${esc(x.name)}</th>`).join('')}</tr></thead><tbody>` +
+    [0,1,2,3,4,5,6,7].map(n => `<tr><td class="t" style="box-shadow:inset 4px 0 0 var(--c${n+1})">${n+1}</td>${g.setups.map(x => {
+      const t = x.tracks[n]; const p = pick(t);
+      return `<td><span class="r">${esc(t.role)}${t.own ? '' : ' · '+esc(t.style)}</span><br><span class="d">${esc(short(p.main))}</span></td>`;
+    }).join('')}</tr>`).join('') + '</tbody>';
+  document.getElementById('cmp-h').textContent = `All ${g.name} setups side by side`;
+  for (const b of document.querySelectorAll('#genres button')) b.setAttribute('aria-pressed', +b.dataset.i === gi);
+}
+function renderPads(){
+  const rows = [['C2','',0],['C#2','Crash / bell',1],['D2','',0],['D#2','',0],
+                ['G#1','',0],['A1','Tom / conga',1],['A#1','Open hat',0],['B1','',0],
+                ['E1','',0],['F1','',0],['F#1','Closed hat / shaker',1],['G1','',0],
+                ['C1','Kick',0],['C#1','Rim',1],['D1','Snare',0],['D#1','Clap',0]];
+  const cols = ['--c1','--c4','--c5','--c7'];
+  let k = 0;
+  document.getElementById('pads').innerHTML = rows.map(([n,l,perc]) =>
+    `<div class="pad${perc ? ' use' : ''}" style="${perc ? `--pc:var(${cols[k++]})` : ''}"><b>${n}</b><span>${esc(l)}</span></div>`).join('');
+}
+document.getElementById('genres').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  gi = +b.dataset.i; si = 0; store('gv-genre', DATA[gi].name);
+  history.replaceState(null, '', '#' + slug(DATA[gi].name)); renderGenre(true);
+});
+document.getElementById('genre').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'copy') {
+    const txt = trackText(DATA[gi], DATA[gi].setups[si]);
+    const done = ok => { b.textContent = ok ? 'Copied' : 'Copy failed'; setTimeout(() => b.textContent = 'Copy this setup', 1500); };
+    try { navigator.clipboard.writeText(txt).then(() => done(true), () => done(false)); } catch (err) { done(false); }
+    return;
+  }
+  if (b.dataset.s !== undefined) { si = +b.dataset.s; renderGenre(true); }
+});
+document.getElementById('ed').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  ed = b.dataset.e; store('gv-ed', ed); renderEd(); renderGenre(false);
+});
+addEventListener('hashchange', () => { fromHash(); renderGenre(true); });
+renderGenres(); renderEd(); renderGenre(false); renderPads();
+}
+</script>
+</body>
+</html>
