@@ -100,9 +100,10 @@ void gen_morph(Seq *s, int t, const SeqStep *target, int pct);
 /* STYLE_BLANK is "no style": table generator defaults, and NEW FROM STYLE
  * gives four empty MANUAL tracks to build from scratch. */
 typedef enum { STYLE_AMBIENT, STYLE_TECHNO, STYLE_MELODIC, STYLE_BLANK, STYLE_DRONE,
-               STYLE_HIPHOP, STYLE_DNB, STYLE_HOUSE, STYLE_TRIPHOP, STYLE_COUNT } Style;
+               STYLE_HIPHOP, STYLE_DNB, STYLE_HOUSE, STYLE_TRIPHOP, STYLE_FUNK, STYLE_COUNT } Style;
 /* HIP HOP (88 BPM, swung boom bap), DRUM N BASS (172, two-step), HOUSE (124,
- * four on the floor) and TRIP HOP (80, slow half-time) each have a bass, a
+ * four on the floor), TRIP HOP (80, slow half-time) and FUNK (104, syncopated
+ * 16ths, E dorian) each have a bass, a
  * chord or pad part, a lead, and a drum part on track 4. Each style has its
  * own drum kit, used by any drum track whose style it is. */
 #define STYLE_KEEP (-1)   /* in style_apply_tracks: leave this track as it is */

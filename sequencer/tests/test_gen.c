@@ -1296,9 +1296,9 @@ static void test_style_tracks(void) {
 /* The newer styles: their own tempos, and a drum part on track 4 that plays
  * DRUM MAP notes on a note track. */
 static void test_new_styles(void) {
-    static const int sty[] = {STYLE_HIPHOP, STYLE_DNB, STYLE_HOUSE, STYLE_TRIPHOP};
-    static const int bpm[] = {88, 172, 124, 80};
-    for (unsigned k = 0; k < 4; k++) {
+    static const int sty[] = {STYLE_HIPHOP, STYLE_DNB, STYLE_HOUSE, STYLE_TRIPHOP, STYLE_FUNK};
+    static const int bpm[] = {88, 172, 124, 80, 104};
+    for (unsigned k = 0; k < 5; k++) {
         Seq s;
         seq_init(&s, NULL, NULL);
         style_apply(&s, sty[k], 0);

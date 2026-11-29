@@ -97,9 +97,46 @@ const fakeMidi = () => {
   // drum track lanes
   await page.selectOption('#clockmode', 'ableton');
   await page.evaluate(() => { window.genvolve.core.x.gv_select(3, 0, 0); });
-  await page.locator('.card:nth-child(2) select').first().selectOption({ label: 'DRUMS (8 LANES)' });
+  const trackSel = (name) => page.locator('.card:nth-child(2) .ctl').filter({ has: page.locator('.lab', { hasText: new RegExp('^' + name) }) }).locator('select');
+  await trackSel('TYPE').selectOption({ label: 'DRUMS (8 LANES)' });
   await page.waitForTimeout(100);
   ok(!(await page.$eval('#drums', (d) => d.hidden)), 'a drum track opens its lanes');
+  ok(await page.$eval('#roll', (d) => d.hidden), 'no piano roll on a drum track');
+
+  // piano roll on a note track
+  await page.evaluate(() => { window.genvolve.core.x.gv_select(0, 0, 0); });
+  await page.waitForTimeout(100);
+  ok(!(await page.$eval('#roll', (d) => d.hidden)), 'a note track opens its piano roll');
+  ok(await page.$eval('#drums', (d) => d.hidden), 'drum lanes hidden on a note track');
+  // click an empty step in the scale: the step goes on at that note
+  const clicked = await page.evaluate(() => {
+    const x = window.genvolve.core.x, rows = document.querySelectorAll('#rollgrid .prow');
+    for (let i = 0; i < x.gv_len(0); i++) {
+      if (x.gv_step_on(0, i)) continue;
+      for (const row of rows) {
+        const note = parseInt(row.children[0].textContent.split(/\s+/).pop(), 10);
+        if (x.gv_in_scale(note)) { row.children[1 + i].click(); return { i, note, on: x.gv_step_on(0, i), got: x.gv_step_note(0, i) }; }
+      }
+    }
+    return null;
+  });
+  ok(clicked && clicked.on && clicked.got === clicked.note, `piano roll click puts a note on (${JSON.stringify(clicked)})`);
+  await page.waitForTimeout(50);
+  ok(clicked && await page.evaluate((c) => document.querySelectorAll('#rollgrid .prow')[0].parentNode.querySelectorAll('.pc.on').length > 0, clicked), 'the note is drawn in the roll');
+
+  // instrument + style per track
+  await trackSel('INSTRUMENT').selectOption({ label: 'BASS' });
+  await trackSel('STYLE').selectOption({ label: 'FUNK' });
+  await page.waitForTimeout(100);
+  const lab0 = await page.$eval('#grid .tlabel .tg', (e) => e.textContent);
+  ok(/BASS\/FUNK/.test(lab0), `track 1 is BASS / FUNK (${lab0})`);
+  ok(await page.evaluate(() => window.genvolve.core.save().includes('wr 0 2 ')), 'instrument saved in the pattern file');
+
+  // the info box explains what the mouse is over
+  await page.hover('#panic');
+  ok(/Stop every note/.test(await page.$eval('#info', (e) => e.textContent)), 'info box explains PANIC');
+  await trackSel('INSTRUMENT').hover();
+  ok(/INSTRUMENT/.test(await page.$eval('#info', (e) => e.textContent)), 'info box explains INSTRUMENT');
   if (process.argv[3]) await page.screenshot({ path: process.argv[3], fullPage: true });
 
   // saved in the browser across a reload

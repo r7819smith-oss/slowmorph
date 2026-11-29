@@ -57,6 +57,11 @@ static struct {
 
 static char LABEL[32], VAL[32], TXT[64];
 
+/* INSTRUMENT + STYLE per track (see apply_role) */
+enum { ROLE_ASIS, ROLE_DRUMS, ROLE_BASS, ROLE_PADS, ROLE_SYNTH, ROLE_LEAD, ROLE_COUNT };
+static uint8_t ROLE[SEQ_TRACKS], RSTYLE[SEQ_TRACKS];
+
+
 static void say(const char *m) { snprintf(U.msg, sizeof U.msg, "%s", m); }
 static void say_locked(void) { snprintf(U.msg, sizeof U.msg, "T%d IS LOCKED (L ON ITS ROW)", U.track + 1); }
 static void remember(const char *what) { snprintf(U.what, sizeof U.what, "%.18s T%d", what, U.track + 1); }
@@ -76,6 +81,8 @@ EXPORT void gv_init(void) {
     seq_drum_map_preset(&S, DRUM_GM);    /* an Ableton Drum Rack is laid out in General MIDI */
     hist_clear(&H);
     memset(&U, 0, sizeof U);
+    memset(ROLE, 0, sizeof ROLE);
+    memset(RSTYLE, 0, sizeof RSTYLE);
     U.xf_amt = 1;
 }
 
@@ -216,6 +223,11 @@ static int track_in_use(int t) {
     const SeqTrack *tr = &S.track[t];
     return tr->gen.type != GEN_NONE || (tr->type == TRACK_DRUMS ? seq_drum_hits(tr) : gen_hits(&S, t)) > 0;
 }
+/* INSTRUMENT + STYLE per track (the page's TRACK card): 0 = as the track
+ * was made (NEW FROM STYLE, a file, by hand), else a role whose pattern
+ * comes from the chosen style. Saved as "wr TRACK ROLE STYLE" lines, which
+ * the handheld skips. */
+
 /* NEW FROM STYLE with the handheld's default plan: T1-T4 get the style's
  * four parts, T5-T8 too if they are in use (empty ones stay empty). */
 EXPORT void gv_new_from_style(void) {
@@ -226,7 +238,95 @@ EXPORT void gv_new_from_style(void) {
     }
     snprintf(U.what, sizeof U.what, "NEW FROM STYLE");
     style_apply_tracks(&S, S.style, st, part);
+    for (int t = 0; t < SEQ_TRACKS; t++) if (st[t] != STYLE_KEEP && !S.track[t].locked) { ROLE[t] = ROLE_ASIS; RSTYLE[t] = (uint8_t)S.style; }
     snprintf(U.msg, sizeof U.msg, "NEW %s PATTERNS", style_name(S.style));
+}
+
+/* Which part of which style plays each role, per style: BASS, PADS, SYNTH,
+ * LEAD. A style without such a part borrows the nearest one from a related
+ * style (AMBIENT's pads are DRONE's, TECHNO's are DRUM N BASS's ...). Tempo
+ * and key stay the song's. */
+typedef struct { int8_t st, part; } RolePart;
+static const RolePart ROLE_MAP[STYLE_COUNT][4] = {
+    [STYLE_AMBIENT] = {{STYLE_AMBIENT, 0}, {STYLE_DRONE, 1}, {STYLE_AMBIENT, 1}, {STYLE_AMBIENT, 2}},
+    [STYLE_TECHNO] = {{STYLE_TECHNO, 2}, {STYLE_DNB, 1}, {STYLE_TECHNO, 3}, {STYLE_HOUSE, 2}},
+    [STYLE_MELODIC] = {{STYLE_MELODIC, 0}, {STYLE_HIPHOP, 1}, {STYLE_MELODIC, 1}, {STYLE_MELODIC, 2}},
+    [STYLE_BLANK] = {{STYLE_BLANK, 0}, {STYLE_BLANK, 0}, {STYLE_BLANK, 0}, {STYLE_BLANK, 0}},
+    [STYLE_DRONE] = {{STYLE_DRONE, 0}, {STYLE_DRONE, 1}, {STYLE_DRONE, 2}, {STYLE_DRONE, 3}},
+    [STYLE_HIPHOP] = {{STYLE_HIPHOP, 0}, {STYLE_HIPHOP, 1}, {STYLE_MELODIC, 1}, {STYLE_HIPHOP, 2}},
+    [STYLE_DNB] = {{STYLE_DNB, 0}, {STYLE_DNB, 1}, {STYLE_DNB, 2}, {STYLE_HIPHOP, 2}},
+    [STYLE_HOUSE] = {{STYLE_HOUSE, 0}, {STYLE_HOUSE, 1}, {STYLE_TECHNO, 3}, {STYLE_HOUSE, 2}},
+    [STYLE_TRIPHOP] = {{STYLE_TRIPHOP, 0}, {STYLE_TRIPHOP, 1}, {STYLE_DRONE, 2}, {STYLE_TRIPHOP, 2}},
+    [STYLE_FUNK] = {{STYLE_FUNK, 0}, {STYLE_HIPHOP, 1}, {STYLE_FUNK, 1}, {STYLE_FUNK, 2}},
+};
+static const char *ROLE_NAMES[ROLE_COUNT] = {"AS MADE", "DRUMS", "BASS", "PADS", "SYNTH", "LEAD"};
+
+/* A new pattern on track t for its role and style. */
+static void apply_role(int t) {
+    SeqTrack *tr = &S.track[t];
+    int role = ROLE[t], sty = RSTYLE[t] < STYLE_COUNT ? RSTYLE[t] : 0;
+    if (role == ROLE_ASIS) return;
+    if (tr->locked) { say_locked(); return; }
+    int st[SEQ_TRACKS], part[SEQ_TRACKS];
+    for (int k = 0; k < SEQ_TRACKS; k++) { st[k] = STYLE_KEEP; part[k] = k % STYLE_PARTS; }
+    if (role == ROLE_DRUMS) {
+        if (tr->type != TRACK_DRUMS) seq_track_type(&S, t, TRACK_DRUMS);
+        st[t] = sty;
+        part[t] = STYLE_PARTS - 1;
+    } else {
+        if (tr->type == TRACK_DRUMS) seq_track_type(&S, t, TRACK_NOTES);
+        st[t] = ROLE_MAP[sty][role - ROLE_BASS].st;
+        part[t] = ROLE_MAP[sty][role - ROLE_BASS].part;
+    }
+    U.track = t;
+    remember("INSTRUMENT");
+    style_apply_tracks(&S, S.style, st, part);
+    snprintf(U.msg, sizeof U.msg, "T%d: %s IN %s STYLE", t + 1, ROLE_NAMES[role], style_name(sty));
+}
+/* NEW PATTERN: another one for the role and style (or a plain roll when AS MADE). */
+EXPORT void gv_reapply_role(int t) {
+    if (t < 0 || t >= SEQ_TRACKS) return;
+    if (ROLE[t] == ROLE_ASIS) gv_roll(t); else apply_role(t);
+}
+EXPORT void gv_audition_note(int t, int note) {
+    if (t >= 0 && t < SEQ_TRACKS && note >= 0 && note < 128) seq_audition(&S, S.track[t].channel, note, 100);
+}
+EXPORT int gv_role(int t) { return ROLE[t]; }
+EXPORT int gv_role_style(int t) { return RSTYLE[t]; }
+EXPORT const char *gv_role_name(int r) { return ROLE_NAMES[r < 0 || r >= ROLE_COUNT ? 0 : r]; }
+
+/* ---- piano roll ---- */
+EXPORT int gv_poly(int t) { return S.track[t].poly; }
+EXPORT int gv_in_scale(int note) { return seq_in_scale(&S, note); }
+EXPORT int gv_base(int t) { return S.track[t].gen.base; }
+EXPORT int gv_span(int t) { return S.track[t].gen.span; }
+/* 2 = the step's own note, 1 = one of its chord notes (POLY tracks), 0 = no */
+EXPORT int gv_roll_has(int t, int i, int note) {
+    const SeqStep *st = &S.track[t].step[i];
+    if (!st->on) return 0;
+    if (st->note == note) return 2;
+    if (!S.track[t].poly) return 0;
+    return seq_step_has_note(&S, st, note) ? 1 : 0;
+}
+/* A click on the roll: MONO moves the step to this note (or switches it off
+ * if it is there already); POLY adds or removes the note in the step's chord. */
+EXPORT void gv_roll_click(int t, int i, int note) {
+    SeqStep *st = &S.track[t].step[i];
+    U.track = t;
+    U.step = i;
+    remember("PIANO ROLL");
+    if (!S.track[t].poly || !st->on) {
+        if (st->on && st->note == note && !seq_step_more_count(st)) { st->on = 0; return; }
+        if (st->on && st->note == note) { seq_step_remove_note(&S, t, i, note); return; }
+        st->note = (uint8_t)note;
+        st->on = 1;
+        if (!S.playing) seq_audition(&S, S.track[t].channel, note, st->vel);
+        return;
+    }
+    if (seq_step_has_note(&S, st, note)) { seq_step_remove_note(&S, t, i, note); return; }
+    int rc = seq_step_add_note(&S, t, i, note);
+    if (rc < 0) say(seq_in_scale(&S, note) ? "A STEP HOLDS UP TO 4 NOTES" : "CHORD NOTES MUST BE IN THE SCALE");
+    else if (!S.playing) seq_audition(&S, S.track[t].channel, note, st->vel);
 }
 
 /* ---- settings for the page's menus, number boxes and faders ----
@@ -253,6 +353,8 @@ enum {
     P_ON, P_NOTE, P_VEL, P_GATE, P_HOLD, P_NUDGE, P_PROB, P_LOCK, P_SCHORD, P_RATCHET, P_COND,
     /* step (drum track: the selected lane's hit) */
     P_DLANE, P_DVEL, P_DPROB, P_DRAT, P_DCOND,
+    /* track: instrument and style */
+    P_ROLE, P_RSTYLE,
     P_COUNT
 };
 static const int SWELL_BARS[6] = {0, 2, 4, 8, 16, 32};
@@ -278,7 +380,8 @@ static void meta(int id) {
     int drums = tr->type == TRACK_DRUMS;
     P_KIND = K_NUM; P_MIN = 0; P_MAX = 100; P_SHOW = 1;
     const char *n = "";
-    if (id <= P_REALIGN) P_GROUP = G_SONG;
+    if (id == P_ROLE || id == P_RSTYLE) P_GROUP = G_TRACK;
+    else if (id <= P_REALIGN) P_GROUP = G_SONG;
     else if (id <= P_MORPH) P_GROUP = G_TRACK;
     else if (id <= P_XAMT) P_GROUP = G_GEN;
     else if (id <= P_PULL) P_GROUP = G_EVOLVE;
@@ -340,6 +443,8 @@ static void meta(int id) {
     case P_SCHORD: n = "CHORD"; P_KIND = K_CHOICE; P_MAX = CHORD_COUNT - 1; P_SHOW = !drums; break;
     case P_RATCHET: n = "RATCHET"; P_MIN = 1; P_MAX = SEQ_MAX_RATCHET; P_SHOW = !drums; break;
     case P_COND: n = "CONDITION"; P_KIND = K_CHOICE; P_MAX = COND_COUNT - 1; P_SHOW = !drums; break;
+    case P_ROLE: n = "INSTRUMENT"; P_KIND = K_CHOICE; P_MAX = ROLE_COUNT - 1; break;
+    case P_RSTYLE: n = "STYLE"; P_KIND = K_CHOICE; P_MAX = style_count() - 1; P_SHOW = ROLE[U.track] != ROLE_ASIS; break;
     case P_DLANE: n = "LANE"; P_KIND = K_CHOICE; P_MAX = SEQ_LANES - 1; P_SHOW = drums; break;
     case P_DVEL: n = "VELOCITY (0 = NO HIT)"; P_MAX = 127; P_SHOW = drums; break;
     case P_DPROB: n = "CHANCE %"; P_SHOW = drums && tr->drum.vel[U.lane][U.step]; break;
@@ -404,6 +509,8 @@ static int get(int id) {
     case P_SCHORD: { int sh = seq_step_chord_shape(&S, st); return sh < 0 ? 0 : sh; }
     case P_RATCHET: return st->ratchet < 1 ? 1 : st->ratchet;
     case P_COND: return st->cond;
+    case P_ROLE: return ROLE[U.track];
+    case P_RSTYLE: return RSTYLE[U.track];
     case P_DLANE: return U.lane;
     case P_DVEL: return d->vel[U.lane][U.step];
     case P_DPROB: return d->prob[U.lane][U.step];
@@ -496,6 +603,8 @@ static void set(int id, int v) {
         break;
     }
     case P_DPROB: if (tr->drum.vel[l][i]) tr->drum.prob[l][i] = (uint8_t)v; break;
+    case P_ROLE: if (d || v) { if (ROLE[t] == ROLE_ASIS && v) RSTYLE[t] = (uint8_t)S.style; ROLE[t] = (uint8_t)v; apply_role(t); } break;
+    case P_RSTYLE: if (d) { RSTYLE[t] = (uint8_t)v; apply_role(t); } break;
     case P_DRAT: seq_drum_ratchet(s, t, l, i, d); break;
     case P_DCOND: if (tr->drum.vel[l][i]) tr->drum.cond[l][i] = (uint8_t)v; break;
     default: if (id >= P_EVO0 && id <= P_EVO_LAST) { if (v) tr->evo.kinds |= EVO_BITS[id - P_EVO0]; else tr->evo.kinds &= (uint8_t)~EVO_BITS[id - P_EVO0]; } break;
@@ -509,6 +618,8 @@ static void text(int id, int v, char *out) {
     out[0] = 0;
     switch (id) {
     case P_SCALE: snprintf(out, 24, "%s", scale_name(v)); break;
+    case P_ROLE: snprintf(out, 24, "%s", ROLE_NAMES[v % ROLE_COUNT]); break;
+    case P_RSTYLE: snprintf(out, 24, "%s", style_name(v)); break;
     case P_ROOT: snprintf(out, 24, "%s", ROOTS[v % 12]); break;
     case P_KEYMODE: { static const char *K[3] = {"KEEP NOTES", "SNAP NOTES INTO KEY", "MOVE ALL NOTES (AT BAR)"}; snprintf(out, 24, "%s", K[v % 3]); break; }
     case P_HARM: snprintf(out, 24, "%s", gen_harm_name(v)); break;
@@ -590,6 +701,7 @@ EXPORT const char *gv_save(void) {
     FILE *f = open_memstream(&SAVED, &SAVED_N);
     if (!f) return "";
     seq_save(&S, f);
+    for (int t = 0; t < SEQ_TRACKS; t++) if (ROLE[t]) fprintf(f, "wr %d %d %d\n", t, ROLE[t], RSTYLE[t]);
     fclose(f);
     return SAVED;
 }
@@ -621,5 +733,14 @@ EXPORT int gv_load(int n) {
     S.playing = playing;
     S.tick = tick;
     hist_clear(&H);
+    memset(ROLE, 0, sizeof ROLE);
+    for (int t = 0; t < SEQ_TRACKS; t++) RSTYLE[t] = (uint8_t)S.style;
+    for (const char *p = INBUF; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
+        int t, r, st;
+        if (sscanf(p, "wr %d %d %d", &t, &r, &st) == 3 && t >= 0 && t < SEQ_TRACKS && r >= 0 && r < ROLE_COUNT && st >= 0 && st < STYLE_COUNT) {
+            ROLE[t] = (uint8_t)r;
+            RSTYLE[t] = (uint8_t)st;
+        }
+    }
     return 0;
 }

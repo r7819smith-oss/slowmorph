@@ -2100,6 +2100,24 @@ W6. A DRUMS track with a Drum Rack: hits on the right pads.
 W7. GENVOLVE IS THE CLOCK + SEND CLOCK with Ableton on EXT: Ableton follows.
 W8. Reload the page: the pattern is still there. SAVE FILE, copy to the
     handheld as seq4h.pat: it loads there.
+W9. Select a note track (click T1's name): its PIANO ROLL opens under the
+    grid. Click a square: the step plays that note (click again: off).
+    HIGHER / LOWER / FIT move the view. On a POLY track clicks add chord
+    notes (in the scale, up to 4). A drum track shows its lanes instead.
+W10. TRACK card > INSTRUMENT + STYLE: e.g. T1 DRUMS / TECHNO, T2 BASS /
+    FUNK, T3 SYNTH / DRONE, T4 LEAD / HOUSE, T5 PADS / AMBIENT. Each makes a
+    new pattern that fits (NEW PATTERN gives another one); the track name
+    shows e.g. BASS/FUNK. UNDO takes it back. Kept across a reload and in
+    SAVE FILE (`wr` lines, which the handheld ignores).
+W11. Hover over buttons, faders, grid cells and the piano roll: the box at
+    the bottom says what each does.
+
+Per-track INSTRUMENT + STYLE reuses the handheld's style parts. Where a
+style has no part for an instrument a close one is borrowed: e.g. AMBIENT
+PADS = DRONE PAD, TECHNO PADS = DRUM N BASS PAD, TECHNO LEAD = HOUSE LEAD,
+FUNK PADS = HIP HOP KEYS (see ROLE_MAP in web/genvolve_web.c). The new
+FUNK style is in the handheld too (M > STYLE), so it needs a new handheld
+build to show there; old files are unchanged.
 
 ## Testing without hardware
 

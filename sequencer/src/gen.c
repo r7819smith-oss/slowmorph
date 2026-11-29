@@ -233,7 +233,7 @@ void gen_load_settings(GenSettings *g, int type, int p0, int p1, int p2, int p3,
 /* ---- styles ---- */
 
 static const char *STYLE_NAMES[STYLE_COUNT] = {"AMBIENT", "TECHNO", "MELODIC", "BLANK", "DRONE",
-                                               "HIP HOP", "DRUM N BASS", "HOUSE", "TRIP HOP"};
+                                               "HIP HOP", "DRUM N BASS", "HOUSE", "TRIP HOP", "FUNK"};
 int style_count(void) { return STYLE_COUNT; }
 const char *style_name(int st) { return STYLE_NAMES[st < 0 || st >= STYLE_COUNT ? 0 : st]; }
 
@@ -277,7 +277,7 @@ static void style_defaults(int st, int type, uint8_t p[4]) {
     /* The newer styles borrow the generator defaults of the nearest older one. */
     if (st == STYLE_DRONE || st == STYLE_TRIPHOP) st = STYLE_AMBIENT;
     else if (st == STYLE_DNB || st == STYLE_HOUSE) st = STYLE_TECHNO;
-    else if (st == STYLE_HIPHOP) st = STYLE_MELODIC;
+    else if (st == STYLE_HIPHOP || st == STYLE_FUNK) st = STYLE_MELODIC;
     for (int k = 0; k < GENS[type].n; k++) {
         int v = STYLE_DEF[st][type][k];
         if (v >= 0) p[k] = (uint8_t)(v < GENS[type].p[k].min ? GENS[type].p[k].min : v > GENS[type].p[k].max ? GENS[type].p[k].max : v);
@@ -393,6 +393,16 @@ static const struct { int bpm, scale, root, swing; TrackPreset t[STYLE_PARTS]; }
         {GEN_BELL, 20, 69, 2, 40, 55, 100, 2, 4, 10, EVO_PITCH | EVO_VEL, 25, 1, 3, SH_NONE, 0, {0, 0, 0, 0}},
         DRUM_PART(8, 8),
     }},
+    /* Funk: 104 BPM, E dorian, a little swing. T1 a syncopated root-and-fifth
+     * bass (7 hits a bar, off the one), T2 short seventh-chord stabs on the
+     * progression, T3 a short motif lead that rests now and then, T4 drums
+     * with ghost snares, 16th hats and a cowbell. */
+    [STYLE_FUNK] = {104, 3, 4, 3, {
+        {GEN_EUCLID, 16, 28, 2, 35, 105, 100, 0, 4, 10, EVO_PITCH | EVO_VEL | EVO_PROB, 40, 5, 10, SH_MEL_BASS, 7, {7, 1, 0, 0}},
+        {GEN_EUCLID, 16, 52, 1, 20, 85, 100, 0, 4, 10, EVO_RHYTHM | EVO_VEL, 40, 4, 8, SH_CHORD_ROOTS, 7, {5, 2, 0, 0}},
+        {GEN_MOTIF, 16, 64, 1, 40, 85, 80, 0, 4, 10, EVO_PITCH | EVO_RHYTHM, 30, 3, 8, SH_NONE, 15, {4, 4, 4, 2}},
+        DRUM_PART(4, 10),
+    }},
 #undef DRUM_PART
 };
 
@@ -407,6 +417,7 @@ static const char *PART_NAMES[STYLE_COUNT][STYLE_PARTS] = {
     [STYLE_DNB] = {"SUB", "PAD", "STAB", "DRUMS"},
     [STYLE_HOUSE] = {"BASS", "CHORDS", "LEAD", "DRUMS"},
     [STYLE_TRIPHOP] = {"BASS", "PAD", "BELLS", "DRUMS"},
+    [STYLE_FUNK] = {"BASS", "KEYS", "LEAD", "DRUMS"},
 };
 
 static int style_idx(int st) { return st < 0 || st >= STYLE_COUNT ? 0 : st; }
@@ -624,6 +635,7 @@ static const TrackColour STYLE_COLOUR[STYLE_COUNT][STYLE_PARTS] = {
     [STYLE_DNB] = {{0, 0, 0, 0}, {CHORD_TRIAD, 8, 40, 0}, {CHORD_FIFTH, 0, 0, 10}, {0, 0, 0, 0}},
     [STYLE_HOUSE] = {{0, 0, 0, 0}, {CHORD_SEVENTH, 0, 0, 0}, {CHORD_OFF, 0, 0, 10}, {0, 0, 0, 0}},
     [STYLE_TRIPHOP] = {{0, 0, 0, 0}, {CHORD_SEVENTH, 8, 35, 0}, {CHORD_OFF, 4, 30, 15}, {0, 0, 0, 0}},
+    [STYLE_FUNK] = {{0, 0, 0, 0}, {CHORD_SEVENTH, 0, 0, 0}, {CHORD_OFF, 0, 0, 10}, {0, 0, 0, 0}},
 };
 
 int style_apply_tracks(Seq *s, int lead, const int style[SEQ_TRACKS], const int part[SEQ_TRACKS]) {
@@ -635,7 +647,7 @@ int style_apply_tracks(Seq *s, int lead, const int style[SEQ_TRACKS], const int 
         /* An empty T5-T8 left as it is doesn't count as kept, so a new style on
          * T1-T4 still brings its tempo and key when the second page is unused. */
         kept += st[t] == STYLE_KEEP && (t < SEQ_BANK || (s->track[t].type == TRACK_DRUMS ? seq_drum_hits(&s->track[t]) : gen_hits(s, t)));
-        chords |= st[t] == STYLE_MELODIC || st[t] == STYLE_HIPHOP || st[t] == STYLE_HOUSE;
+        chords |= st[t] == STYLE_MELODIC || st[t] == STYLE_HIPHOP || st[t] == STYLE_HOUSE || st[t] == STYLE_FUNK;
     }
     s->style = lead;
     if (!kept && lead != STYLE_BLANK) {   /* a fresh start: the MUSIC STYLE's tempo and key */
