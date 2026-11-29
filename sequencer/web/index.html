@@ -129,6 +129,14 @@
     <div id="arrlist" class="arrlist"></div>
     <p class="xrow"><button id="arradd" class="go" data-help="Add a section at the end (the next scene, as long as the last section).">+ ADD SECTION</button>
       <button id="arrexport" data-help="Export the whole arrangement as MIDI (one long clip per track, from section 1 to the end) for Ableton's Arrangement view.">EXPORT SONG</button></p>
+    <div class="xrow lvbar vary">
+      <b class="vhead">SCENE LAUNCH</b>
+      <label data-help="Launch Ableton's scenes with Genvolve's: when a section or a queued scene changes, send a note on this channel, on beat 4 of the bar before, so Ableton (Global Quantization 1 Bar) starts its scene on the same bar line. Pick a channel no track uses, such as 16. Saved with the pattern.">CHANNEL <select id="slch"><option value="0">OFF</option></select></label>
+      <label data-help="Scene 1 sends this note, scene 2 the next one up, and so on (36 = C1 in Ableton).">FIRST NOTE <input id="slbase" type="number" min="0" max="120" value="36"></label>
+      <select id="slscene" data-help="The scene whose note SEND NOTE sends."></select>
+      <button id="slsend" data-help="To set up Ableton: press Cmd+M, click a scene's launch button, then press SEND NOTE here for the same scene. Do this for each scene, then Cmd+M again.">SEND NOTE</button>
+      <span id="slstate" class="lvstate"></span>
+    </div>
   </section>
   </section>
   <div id="cardsbar" class="cardsbar" data-help="Drag this bar up or down to share the room between the piano roll and the cards. Double-click it for the usual split. The triangle hides the cards (key C)."><button class="fold" data-fold="cards" data-help="Hide or show the cards (SONG, TRACK, GENERATE, EVOLVE, STEP, MOD; key C), to give the piano roll more room.">&#9662;</button> SONG &middot; TRACK &middot; GENERATE &middot; EVOLVE &middot; STEP &middot; MOD</div>
@@ -226,6 +234,7 @@
     <li><b>Variation (LIVE tab):</b> MUTATE changes the selected track (or all) a little, once, by the %; UNDO takes it back. AUTO FILL plays a fill on the last bar of every 2, 4, 8 or 16 bars. A/B keeps two versions of the whole set: B starts as a copy, flip between them while it plays.</li>
     <li><b>A MIDI keyboard:</b> choose it at KEYS (top). PLAY sounds on the selected track. RECORD writes what you play into the selected track: while playing, on the nearest step; stopped, step by step from the selected step (hold keys for a chord on a POLY track; on a drum track the DRUM MAP note picks the lane). TRANSPOSE moves every note into the key you press, at the next bar line. SET KEY sets KEY. UNDO takes notes back.</li>
     <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. WHAT: WHOLE SONG writes the arrangement as one long clip per track (or EXPORT SONG on the ARRANGE tab); EACH SCENE AS CLIPS writes a clip per track per stored scene for Session view. The panel has the steps.</li>
+    <li><b>Ableton scene launch (ARRANGE tab):</b> pick a CHANNEL and each scene change also sends a note (scene 1 = FIRST NOTE, then up), a beat before the bar line. In Ableton set Global Quantization to 1 Bar, press Cmd+M, click a scene's launch button, press SEND NOTE for that scene, repeat, then Cmd+M again.</li>
     <li><b>Info box:</b> hover over anything and the box at the bottom of the page says what it does.</li>
     <li><b>Track buttons:</b> <b>M</b> mute, <b>S</b> solo, <b>L</b> lock (roll and evolve leave it alone), <b>&#10227;</b> roll a new pattern from its generator. Click the track name to select it.</li>
     <li><b>Settings</b> below the grid are for the whole song, the selected track (TRACK, GENERATE, EVOLVE) and the selected step. Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>

@@ -191,6 +191,15 @@ const fakeMidi = () => {
   await page.click('#arradd');
   await page.waitForTimeout(100);
   ok((await page.$$('#arrlist .arow')).length === 1, 'ARRANGE tab: + ADD SECTION');
+  await page.selectOption('#slch', '16');
+  await page.evaluate(() => { window.__sent0 = []; window.__sent.length = 0; });
+  await page.selectOption('#slscene', '1');
+  await page.click('#slsend');
+  await page.waitForTimeout(50);
+  const sl = await page.evaluate(() => [...(window.__sent0 || []), ...window.__sent.map((e) => e.d)].filter((m) => m[0] === 0x9F).map((m) => m[1]));
+  ok(sl.includes(37) && await page.evaluate(() => /^lsl 16 36$/m.test(window.genvolve.core.save())), `SCENE LAUNCH: channel 16, SEND NOTE for scene 2 sends note 37 (${sl})`);
+  ok(/NOTE 36 ON CH 16/.test(await page.$eval('#slstate', (e) => e.textContent)), 'SCENE LAUNCH says which note scene 1 is');
+  await page.selectOption('#slch', '0');
   await page.click('#arrexport');
   ok(await page.$eval('#xwhat', (e) => e.value) === 'song' && await page.$eval('#xbars', (e) => e.disabled), 'EXPORT SONG opens the export on WHOLE SONG');
   await page.click('#xall');
