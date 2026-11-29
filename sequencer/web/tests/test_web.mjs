@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadCore, P, PARAMS, KIND, TRACKS } from '../core.js';
 import { Clock } from '../clock.js';
+import { renderBars, writeMidi, channelNames } from '../midifile.js';
 
 const wasm = readFileSync(fileURLToPath(new URL('../dist/genvolve.wasm', import.meta.url)));
 let fails = 0, passes = 0;
@@ -222,6 +223,80 @@ const MS_CLOCK = 60000 / (120 * 24);
   const before = core.save();
   x.gv_reapply_role(1);
   ok(core.save() !== before, 'NEW PATTERN on AS MADE rolls a new pattern');
+}
+
+// loop length and MIDI export
+{
+  const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;
+  for (let t = 0; t < TRACKS; t++) { x.gv_select(t, 0, 0); core.set(P.LENGTH, 16); }
+  // a plain, repeating set: no evolution, chance, rests or shuffle
+  for (let t = 0; t < TRACKS; t++) {
+    x.gv_select(t, 0, 0);
+    core.set(P.EVERY, 0); core.set(P.REST, 0); core.set(P.SHUFFLE, 0); core.set(P.CHAIN, 0);
+    for (let i = 0; i < x.gv_len(t); i++) {
+      if (x.gv_type(t) === 1) continue;
+      if (x.gv_step_on(t, i)) { x.gv_select(t, i, 0); core.set(P.PROB, 100); }
+    }
+  }
+  core.set(P.HARM, 0); core.set(P.REALIGN, 0);
+  x.gv_select(0, 0, 0); core.set(P.TYPE, 0);
+  let drums = 0;
+  for (let t = 0; t < TRACKS; t++) if (x.gv_type(t) === 1) { x.gv_select(t, 0, 0); core.set(P.TYPE, 0); drums++; }
+  x.gv_select(1, 0, 0); core.set(P.LENGTH, 12);
+  ok(x.gv_cycle_bars() === 3, `16 + 12 steps loop every 3 bars (${x.gv_cycle_bars()})`);
+  ok(!x.gv_cycle_varies(), `nothing varies (${x.gv_cycle_varies()})`);
+  const r0 = core.param(P.RATE).value;
+  core.set(P.RATE, r0 + 1);   // 1/8T: 12 steps of 32 ticks = exactly a bar
+  ok(x.gv_cycle_bars() === 1, `12 steps of 1/8T + 16 of 1/16 loop every bar (${x.gv_cycle_bars()})`);
+  core.set(P.RATE, r0 + 2);   // 1/8: 12 x 48 ticks = 1.5 bars
+  ok(x.gv_cycle_bars() === 3, `12 steps of 1/8 loop every 3 bars (${x.gv_cycle_bars()})`);
+  core.set(P.RATE, r0);
+  core.set(P.REALIGN, 1);
+  ok(x.gv_cycle_bars() >= 1 && x.gv_cycle_bars() <= 4, `REALIGN caps the loop (${x.gv_cycle_bars()})`);
+  core.set(P.REALIGN, 0);
+
+  const { byCh, end } = renderBars(core, spare, 6);
+  ok(end === 6 * 384, 'render is exactly 6 bars');
+  let balanced = true, inRange = true, ons = 0;
+  for (const list of byCh.values()) {
+    const down = new Map();
+    for (const e of list) {
+      if (e.t < 0 || e.t > end) inRange = false;
+      const st = e.m[0] & 0xF0;
+      if (st === 0x90 && e.m[2]) { down.set(e.m[1], (down.get(e.m[1]) || 0) + 1); ons++; }
+      else if (st === 0x80 || st === 0x90) down.set(e.m[1], (down.get(e.m[1]) || 0) - 1);
+    }
+    for (const v of down.values()) if (v > 0) balanced = false;
+  }
+  ok(ons > 0 && inRange, `${ons} notes, all inside the 6 bars`);
+  ok(balanced, 'every note is switched off by the end');
+  // with a 3-bar loop, bars 4-6 repeat bars 1-3
+  const sig = (from, to) => [...byCh.entries()].map(([ch, l]) => ch + ':' + l.filter((e) => e.t >= from && e.t < to && (e.m[0] & 0xF0) === 0x90 && e.m[2]).map((e) => `${e.t - from}/${e.m[1]}`).join(',')).join('|');
+  ok(sig(0, 1152) === sig(1152, 2304), 'the second pass of the loop is the same as the first');
+  // the playing core was not disturbed
+  ok(!core.playing() && core.drain().length === 0, 'export leaves the playing core alone');
+
+  // file layout
+  const names = channelNames(core, core.styles());
+  const tracks = [...byCh.keys()].map((ch) => ({ name: names.get(ch), events: byCh.get(ch) }));
+  const f = writeMidi(tracks, 120, end, 'test');
+  const dv = new DataView(f.buffer);
+  ok(String.fromCharCode(...f.slice(0, 4)) === 'MThd' && dv.getUint16(8) === 1 && dv.getUint16(10) === tracks.length + 1 && dv.getUint16(12) === 96, 'type 1 file, 96 ticks a beat, a track per channel + tempo');
+  // walk every track: delta times must add up to exactly the end
+  let p = 14, okEnd = true;
+  const vl = () => { let n = 0, b; do { b = f[p++]; n = (n << 7) | (b & 127); } while (b & 128); return n; };
+  for (let k = 0; k < tracks.length + 1; k++) {
+    ok(String.fromCharCode(...f.slice(p, p + 4)) === 'MTrk', `track ${k} chunk`);
+    const len = dv.getUint32(p + 4); p += 8; const stop = p + len; let t = 0, run = 0;
+    while (p < stop) {
+      t += vl();
+      let st = f[p];
+      if (st === 0xFF) { const ty = f[p + 1]; p += 2; const n = vl(); p += n; if (ty === 0x2F && t !== end) okEnd = false; continue; }
+      if (st & 0x80) { run = st; p++; } else st = run;
+      p += ((st & 0xF0) === 0xC0 || (st & 0xF0) === 0xD0) ? 1 : 2;
+    }
+  }
+  ok(okEnd && p === f.length, 'every track ends exactly on the last bar line');
 }
 
 console.log(`${passes} passed, ${fails} failed`);

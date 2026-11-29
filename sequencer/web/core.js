@@ -36,15 +36,19 @@ function wasiStubs(getMem) {
   };
 }
 
+let lastModule = null;   // kept so a second core (for MIDI export) can be made
+
 export async function loadCore(source) {
   let mem = null;
   let bytes = source;
-  if (!(source instanceof ArrayBuffer || ArrayBuffer.isView(source))) {
+  if (source instanceof WebAssembly.Module) bytes = null;
+  else if (!(source instanceof ArrayBuffer || ArrayBuffer.isView(source))) {
     const res = await fetch(source);
     if (!res.ok) throw new Error(`could not load ${source}: ${res.status}`);
     bytes = await res.arrayBuffer();
   }
-  const mod = await WebAssembly.compile(bytes);
+  const mod = bytes ? await WebAssembly.compile(bytes) : source;
+  lastModule = mod;
   // Newer wasi-libc builds also ask for other WASI calls (e.g. fd_prestat_get
   // at start-up). None is needed: answer EBADF (8) to the preopen scan and
   // ENOSYS (52) to the rest.
@@ -60,6 +64,10 @@ export async function loadCore(source) {
   x.gv_init();
   return new Core(x);
 }
+
+// Another core from the same module, e.g. to render a MIDI file without
+// disturbing the one that is playing.
+export function spareCore() { return loadCore(lastModule); }
 
 export class Core {
   constructor(x) {

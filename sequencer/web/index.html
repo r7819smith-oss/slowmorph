@@ -12,6 +12,7 @@
   <span id="build" class="build" data-help="Which version of the page this is: when it was built (London time) and its commit. If it looks old, reload with Cmd+Shift+R.">BUILD __BUILD__</span>
   <button id="play" data-help="Play and stop (Space). Only with Genvolve as the clock: with Ableton as the clock press Play in Ableton.">&#9654; PLAY</button>
   <span id="pos" data-help="The bar playing now." class="pill">STOPPED</span>
+  <button id="loop" class="pill" data-help="How many bars the whole pattern takes to repeat from bar 1: record Ableton clips this long (or a multiple) and they loop seamlessly. ~ means evolution, chance, rests or shuffle make each pass differ. Click to export MIDI.">LOOP</button>
   <label>CLOCK
     <select id="clockmode" data-help="Who sets the tempo. ABLETON IS THE CLOCK: Genvolve follows Ableton's tempo, Play, Stop and song position. GENVOLVE IS THE CLOCK: Genvolve plays at its own tempo.">
       <option value="ableton">ABLETON IS THE CLOCK</option>
@@ -35,6 +36,7 @@
   <button id="openfile" data-help="Open a seq4h.pat, from the handheld too">OPEN FILE</button>
   <button id="savefile" data-help="Save as a .pat file the handheld can open">SAVE FILE</button>
   <input type="file" id="fileinput" accept=".pat,.txt,text/plain" hidden>
+  <button id="exportbtn" data-help="Export bars of the pattern as MIDI files, exact to the bar, to drag into Ableton clips.">EXPORT MIDI</button>
   <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
   <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">SETUP + HELP</button>
 </nav>
@@ -54,6 +56,27 @@
   </section>
   <section id="inspector" class="inspector"></section>
 </main>
+
+<section id="export" class="help xport" hidden>
+  <button id="xclose" class="close" data-help="Close this panel.">CLOSE</button>
+  <h2>EXPORT MIDI FOR ABLETON</h2>
+  <p id="xinfo"></p>
+  <p class="xrow"><label data-help="How many bars to write, from bar 1. The file is exactly this long.">BARS <input type="number" id="xbars" min="1" max="256" value="4"></label>
+    <button id="xcycle" data-help="Set BARS to the length of the whole pattern.">WHOLE LOOP</button>
+    <button id="xrealign" data-help="Make the pattern loop every BARS bars (1, 2, 4, 8, 16, 32 or 64): every track jumps back to its step 1 on that bar line. This is REALIGN ALL TRACKS on the SONG card. UNDO takes it back.">LOOP EVERY BARS</button>
+    <label data-help="On: one .mid per Ableton track (per MIDI channel), to drop into that track's clip slot. Off: one .mid with every track in it."><input type="checkbox" id="xsplit" checked> ONE FILE PER TRACK</label>
+    <button id="xgo" class="go" data-help="Write the MIDI files into your Downloads folder.">DOWNLOAD .MID</button></p>
+  <p>Drag each file from Downloads (or Ableton's browser) into a clip slot of the matching Ableton track. The clip is exactly BARS long and starts on the pattern's bar 1. Muted tracks are left out; solo works too.</p>
+  <h2>OR RECORD IT LIVE IN ABLETON</h2>
+  <ol>
+    <li>Keep <b>ABLETON IS THE CLOCK</b>. Genvolve starts on Ableton's bar 1 (or where Ableton starts from) and stays on its bars.</li>
+    <li>In Ableton set <b>Global Quantization</b> (top bar) to <b>1 Bar</b>. Arm the tracks (MIDI From IAC Driver Bus 1, Ch. 1 to 8).</li>
+    <li>Press Play, then each armed track's <b>clip record button</b> (or the scene's): recording starts on the next bar line.</li>
+    <li>When the LOOP count of bars has gone by, click the clip (or the scene) to <b>play</b> it: recording stops on that bar line, so the clip is a whole number of bars and loops in time.</li>
+    <li>Arrangement instead: press Arrangement Record at bar 1, then cut the takes into clips with Cmd+E (split) on bar lines.</li>
+  </ol>
+  <p>Leave <i>Record Quantization</i> off, so offsets and shuffle stay as played. If notes land a little late, set Bus 2's <i>MIDI Clock Sync Delay</i> a few ms negative (SETUP + HELP).</p>
+</section>
 
 <section id="help" class="help" hidden>
   <button id="helpclose" class="close">CLOSE</button>
@@ -79,6 +102,7 @@
     <li><b>Grid:</b> click a step to switch it on or off. Shift-click (or right-click) just selects it, to edit it under STEP. Scroll the mouse wheel over a note to move it up or down (Shift: an octave). A drum track's row shows where any lane hits: select the track and its eight lanes open below.</li>
     <li><b>Piano roll:</b> click a note track's name and its piano roll opens under the grid. Click a square to put that step on that note, click it again to switch it off. HIGHER / LOWER / FIT move the view; dim rows are outside the scale. On a POLY track clicks add and remove chord notes.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. The panel has the steps.</li>
     <li><b>Info box:</b> hover over anything and the box at the bottom of the page says what it does.</li>
     <li><b>Track buttons:</b> <b>M</b> mute, <b>S</b> solo, <b>L</b> lock (roll and evolve leave it alone), <b>&#10227;</b> roll a new pattern from its generator. Click the track name to select it.</li>
     <li><b>Settings</b> below the grid are for the whole song, the selected track (TRACK, GENERATE, EVOLVE) and the selected step. Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>

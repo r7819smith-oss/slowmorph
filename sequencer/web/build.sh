@@ -20,5 +20,5 @@ $CC --target=wasm32-wasi ${SYSROOT:+--sysroot=$SYSROOT} -O2 -std=gnu11 -Wall -We
 BUILD=$(TZ=Europe/London git log -1 --format='%cd %h' --date=format-local:'%d %b %Y %H:%M' 2>/dev/null || true)
 [ -n "$BUILD" ] || BUILD=LOCAL
 sed "s/__BUILD__/$BUILD/" web/index.html > web/dist/index.html
-cp web/app.js web/core.js web/clock.js web/tick-worker.js web/style.css web/dist/
+cp web/app.js web/core.js web/midifile.js web/clock.js web/tick-worker.js web/style.css web/dist/
 echo "built web/dist ($(wc -c < web/dist/genvolve.wasm) byte wasm)"

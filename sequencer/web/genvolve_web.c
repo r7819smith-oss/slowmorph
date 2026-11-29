@@ -103,6 +103,53 @@ EXPORT int gv_bpm(void) { return S.bpm; }
 EXPORT void gv_set_bpm(int bpm) { S.bpm = clampi(bpm, 30, 300); }
 EXPORT int gv_bar(void) { return S.playing ? (int)(S.tick / (SEQ_PPQN * 4)) + 1 : 0; }
 
+/* ---- recording into Ableton ---- */
+/* How many bars until everything lines up again from Start: the least common
+ * multiple of each track's pattern (steps x step rate), its chain and the
+ * HARMONY progression, in whole bars. A REALIGN every N bars caps it at N
+ * (with the chains and harmony). 0 = longer than 999 bars. Rolls of chance,
+ * rests, shuffle and evolution can still make one pass differ from the next:
+ * gv_cycle_varies says so. */
+static uint64_t gcd64(uint64_t a, uint64_t b) { while (b) { uint64_t r = a % b; a = b; b = r; } return a; }
+static uint64_t lcm64(uint64_t a, uint64_t b) { return a / gcd64(a, b) * b; }
+static int track_used(int t) {
+    const SeqTrack *tr = &S.track[t];
+    if (tr->mute) return 0;
+    for (int i = 0; i < tr->len; i++) if (is_drums(t) ? seq_drum_column(tr, i) : tr->step[i].on) return 1;
+    return 0;
+}
+EXPORT int gv_cycle_bars(void) {
+    const uint64_t BAR = SEQ_PPQN * 4, CAP = 999 * BAR;
+    uint64_t pat = BAR, fixed = BAR;   /* fixed: what REALIGN does not reset */
+    for (int t = 0; t < SEQ_TRACKS; t++) {
+        const SeqTrack *tr = &S.track[t];
+        if (!track_used(t) && !tr->chain_len) continue;
+        pat = lcm64(pat, (uint64_t)tr->len * (uint64_t)seq_rate_ticks(tr->rate));
+        if (tr->chain_len) fixed = lcm64(fixed, (uint64_t)tr->chain_len * tr->chain_bars * BAR);
+        if (pat > CAP) pat = CAP + 1;
+    }
+    if (S.harm && S.harm != HP_DRIFT) {
+        int chords = 1;
+        for (const char *c = gen_harm_name(S.harm); *c; c++) chords += *c == '-';
+        fixed = lcm64(fixed, (uint64_t)chords * (uint64_t)(S.harm_bars > 0 ? S.harm_bars : 1) * BAR);
+    }
+    uint64_t all = S.realign > 0 ? lcm64((uint64_t)S.realign * BAR, fixed) : (pat > CAP ? CAP + 1 : lcm64(pat, fixed));
+    return all > CAP ? 0 : (int)(all / BAR);
+}
+EXPORT int gv_cycle_varies(void) {
+    if (S.harm == HP_DRIFT) return 1;
+    for (int t = 0; t < SEQ_TRACKS; t++) {
+        const SeqTrack *tr = &S.track[t];
+        if (!track_used(t)) continue;
+        if ((tr->evo.every && tr->evo.amount) || tr->rest || tr->shuffle || tr->chain_morph) return 1;
+        for (int i = 0; i < tr->len; i++) {
+            if (is_drums(t)) { for (int l = 0; l < SEQ_LANES; l++) if (tr->drum.vel[l][i] && tr->drum.prob[l][i] < 100) return 1; }
+            else if (tr->step[i].on && tr->step[i].prob < 100) return 1;
+        }
+    }
+    return 0;
+}
+
 /* ---- the grid ---- */
 EXPORT int gv_len(int t) { return S.track[t].len; }
 EXPORT int gv_type(int t) { return S.track[t].type; }
