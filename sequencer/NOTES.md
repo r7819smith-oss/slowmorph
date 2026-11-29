@@ -2279,6 +2279,22 @@ W18. Open the page from the bookmark: it opens. If it ever crashes again,
     pattern. Then try it with ?restore at the end of the address: if that
     crashes, the saved pattern is the cause (send genvolve.pat.unsafe).
 
+W19. One screen (PR 57): on the MacBook the whole page fits the window
+    without scrolling. Click the small triangle by PIANO ROLL (or press E):
+    the roll folds away and the cards get the room. Press C: the cards fold
+    and the roll gets it. Drag the bar above the cards; double-click it to
+    reset. Reload: the folding and the split are kept.
+
+Layout (PR 57): from 1000x560 up, body is a flex column of 100vh (header,
+nav, main, info bar) and does not scroll. main holds the track grid (fixed),
+#editor (piano roll or drum lanes, scrolls inside, centred on the notes by
+FIT) and #inspector (the five cards side by side, each scrolling inside,
+height var(--cards-h), default 40%). body.folded-editor / .folded-cards
+hide one and let the other take the room; prefs.folded and prefs.cardsH
+keep them. Smaller windows get the old scrolling page. The message line
+moved into the nav bar; OPEN FILE / SAVE FILE / SETUP + HELP are now OPEN,
+SAVE and HELP.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

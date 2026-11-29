@@ -24,7 +24,7 @@ label { color: var(--dim); display: inline-flex; align-items: center; gap: 6px; 
 .bpmbtns button { padding: 2px 7px; }
 .sep { width: 1px; height: 20px; background: var(--line); }
 .banner { background: #3a1d1d; color: #ffd0d0; padding: 10px 14px; border-bottom: 1px solid var(--mute); }
-.msg { height: 22px; padding: 3px 14px; color: var(--on2); }
+.msg { margin-left: auto; color: var(--on2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 main { padding: 0 14px 30px; }
 h2 { font-size: 12px; letter-spacing: 1px; color: var(--dim); margin: 14px 0 6px; font-weight: 600; }
 h2 .trk { color: var(--cur); }
@@ -87,7 +87,7 @@ h2 .trk { color: var(--cur); }
 @media (max-width: 1400px) { .inspector { grid-template-columns: repeat(3, 1fr); } }
 @media (max-width: 900px) { .inspector { grid-template-columns: 1fr 1fr; } }
 
-.info { position: fixed; left: 0; right: 0; bottom: 0; min-height: 30px; padding: 6px 14px; background: #0b0c12; border-top: 1px solid var(--line); color: var(--text); font-size: 12px; z-index: 8; }
+.info { position: fixed; left: 0; right: 0; bottom: 0; min-height: 30px; max-height: 46px; overflow: hidden; padding: 6px 14px; background: #0b0c12; border-top: 1px solid var(--line); color: var(--text); font-size: 12px; z-index: 8; }
 .info b { color: var(--on2); font-weight: 600; margin-right: 8px; }
 body { padding-bottom: 46px; }
 .rollbtns { float: right; display: inline-flex; gap: 4px; }
@@ -113,3 +113,47 @@ body { padding-bottom: 46px; }
 .xport .go { color: var(--cur); border-color: #2f5f6a; }
 #loop { cursor: pointer; color: var(--on2); }
 .xtrk { display: inline-flex; align-items: center; gap: 4px; min-width: 210px; color: var(--text); font-size: 12px; }
+
+/* ---- folding: the piano roll / drum lanes and the cards hide on a click */
+.fold { padding: 0 5px; font-size: 10px; line-height: 15px; margin-right: 4px; vertical-align: 1px; }
+.folded-editor #editor .fold-body, .folded-editor #editor .rollbtns { display: none; }
+.folded-editor #editor .fold, .folded-cards #cardsbar .fold { transform: rotate(-90deg); }
+.cardsbar { color: var(--dim); font-size: 11px; letter-spacing: 1px; margin: 10px 0 0; }
+.folded-cards #inspector { display: none; }
+
+/* ---- one screen: on a laptop or bigger the page fits the window. The
+   track grid keeps its size; the piano roll and the cards share the rest
+   and scroll inside themselves. */
+@media (min-width: 1000px) and (min-height: 560px) {
+  body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
+  header, nav { padding: 4px 12px; gap: 7px; flex: none; font-size: 12px; }
+  header button, nav button { padding: 3px 7px; }
+  header select, nav select { max-width: 150px; }
+  #clockmode { max-width: none; }
+  header { flex-wrap: nowrap; }
+  .status { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sep { height: 16px; }
+  .banner { flex: none; }
+  main { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 6px 12px 0; }
+  .info { position: static; flex: none; min-height: 28px; padding: 5px 12px; }
+  #grid { flex: none; }
+  .cell { height: 24px; }
+  .trow.bankgap { margin-top: 5px; }
+  .editor { flex: 1 1 0; min-height: 90px; overflow: auto; }
+  .editor .drums { margin-top: 6px; }
+  .editor h2 { margin: 6px 0 4px; position: sticky; top: 0; background: #14151e; z-index: 2; padding: 2px 0; }
+  .folded-editor .editor { flex: none; min-height: 0; overflow: visible; }
+  .folded-editor .editor .drums { padding-bottom: 2px; }
+  .folded-editor .editor h2 { margin: 2px 0; }
+  .cardsbar { flex: none; margin: 4px 0 2px; padding: 3px 0; cursor: row-resize; border-top: 1px solid var(--line); user-select: none; }
+  .cardsbar::after { content: '  \2195 DRAG TO RESIZE'; color: #4a4e63; }
+  .folded-cards .cardsbar { cursor: default; }
+  .folded-cards .cardsbar::after { content: ''; }
+  .pkey, .pc { height: 13px; }
+  .inspector { flex: 0 0 var(--cards-h, 40%); min-height: 0; margin-top: 0; padding-bottom: 6px; align-items: stretch;
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; }
+  .card { overflow-y: auto; min-height: 0; }
+  .card h2 { position: sticky; top: 0; background: var(--panel); margin: 0; padding: 10px 0 6px; z-index: 1; }
+  .folded-editor .inspector { flex: 1 1 0; }
+  .folded-cards .editor { flex: 1 1 0; }
+}

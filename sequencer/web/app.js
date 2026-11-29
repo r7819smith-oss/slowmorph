@@ -8,7 +8,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', folded: [], cardsH: 0 };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -16,6 +16,8 @@ function readPrefs() {
       if (typeof v.sendClock === 'boolean') p.sendClock = v.sendClock;
       if (typeof v.out === 'string') p.out = v.out;
       if (typeof v.in === 'string') p.in = v.in;
+      if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
+      if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
     }
   } catch (e) { /* unreadable: the defaults */ }
   return p;
@@ -63,6 +65,43 @@ function edit(fn, key = 0) {
   clock.flush(performance.now());
   say(core.msg());
   dirty = true;
+}
+
+// ---------------------------------------------------------------- folding
+// The piano roll / drum lanes ('editor') and the cards ('cards') hide on a
+// click of their triangle (keys E and C); the other then takes the room.
+function fold(part, on) {
+  const cls = 'folded-' + part;
+  const now = on === undefined ? !document.body.classList.contains(cls) : on;
+  document.body.classList.toggle(cls, now);
+  prefs.folded = ['editor', 'cards'].filter((f) => document.body.classList.contains('folded-' + f));
+  savePrefs();
+}
+
+// Drag the bar above the cards to share the room between the piano roll and
+// the cards (double-click: back to the usual split). Kept in the prefs.
+function setCardsHeight(px) {
+  if (px > 0) document.documentElement.style.setProperty('--cards-h', px + 'px');
+  else document.documentElement.style.removeProperty('--cards-h');
+}
+function wireSplit() {
+  const bar = $('cardsbar');
+  if (prefs.cardsH > 0) setCardsHeight(prefs.cardsH);
+  bar.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
+    e.preventDefault();
+    bar.setPointerCapture(e.pointerId);
+    const insp = $('inspector'), y0 = e.clientY, h0 = insp.getBoundingClientRect().height;
+    const main = document.querySelector('main').getBoundingClientRect().height;
+    const move = (ev) => {
+      prefs.cardsH = Math.round(Math.max(120, Math.min(main - 160, h0 + y0 - ev.clientY)));
+      setCardsHeight(prefs.cardsH);
+    };
+    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); savePrefs(); };
+    bar.addEventListener('pointermove', move);
+    bar.addEventListener('pointerup', up);
+  });
+  bar.addEventListener('dblclick', () => { prefs.cardsH = 0; setCardsHeight(0); savePrefs(); });
 }
 
 // ---------------------------------------------------------------- MIDI ports
@@ -410,8 +449,8 @@ function buildRoll() {
     row.dataset.help = 'Piano roll. Click a square to put the step on that note (click it again to switch it off). On a POLY track clicks add and remove chord notes. Shift-click selects the step. Dim rows are outside the scale.';
     g.appendChild(row);
   }
-  $('rollup').onclick = () => { rollTop = Math.min(127, rollTop + 12); };
-  $('rolldown').onclick = () => { rollTop = Math.max(ROLL_ROWS - 1, rollTop - 12); };
+  $('rollup').onclick = () => { rollTop = Math.min(127, rollTop + 12); centreRoll(); };
+  $('rolldown').onclick = () => { rollTop = Math.max(ROLL_ROWS - 1, rollTop - 12); centreRoll(); };
   $('rollfit').onclick = () => fitRoll(core.x.gv_sel_track());
 }
 
@@ -422,6 +461,17 @@ function fitRoll(t) {
   for (let i = 0; i < x.gv_len(t); i++) if (x.gv_step_on(t, i)) { const n = x.gv_step_note(t, i); lo = Math.min(lo, n); hi = Math.max(hi, n + 7); }
   if (hi < 0) { lo = x.gv_base(t); hi = lo + 12 * x.gv_span(t); }
   rollTop = Math.max(ROLL_ROWS - 1, Math.min(127, Math.round((lo + hi) / 2) + 12));
+  centreRoll();
+}
+
+// When the roll is taller than its room, scroll it so the middle rows (where
+// fitRoll put the notes) show.
+function centreRoll() {
+  requestAnimationFrame(() => {
+    const ed = $('editor'), g = $('rollgrid');
+    if (ed.scrollHeight <= ed.clientHeight) return;
+    ed.scrollTop = Math.max(0, g.offsetTop - ed.offsetTop + g.offsetHeight / 2 - ed.clientHeight / 2);
+  });
 }
 
 function drawRoll() {
@@ -797,6 +847,8 @@ function wire() {
     else if (e.key === 'Enter') { e.preventDefault(); stepClick(t, i, false); }
     else if (e.key === 'r' || e.key === 'R') edit(() => x.gv_roll(t));
     else if (e.key >= '1' && e.key <= '8') x.gv_select(Number(e.key) - 1, Math.min(i, x.gv_len(Number(e.key) - 1) - 1), x.gv_sel_lane());
+    else if (e.key === 'e' || e.key === 'E') fold('editor');
+    else if (e.key === 'c' || e.key === 'C') fold('cards');
     else if (e.key === 'Escape') $('help').hidden = true;
   });
 }
@@ -831,6 +883,9 @@ async function main() {
   clock.sendClock = prefs.sendClock;
   clock.mode = prefs.mode;
   clock.applySync();
+  for (const f of prefs.folded) fold(f, true);
+  wireSplit();
+  document.querySelectorAll('.fold').forEach((b) => { b.onclick = () => fold(b.dataset.fold); });
   buildGrid();
   buildInspector();
   buildRoll();
