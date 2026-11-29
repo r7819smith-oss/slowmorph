@@ -158,6 +158,11 @@ const char *style_role_name(int role);   /* "AS MADE", "DRUMS", "BASS" ... */
  * PERC make it a drum track (PERC: shaker, congas, rim and bell around the
  * main kit). Returns 0, or -1 for a locked track or AS MADE. */
 int         style_role_apply(Seq *s, int t, int style, int role);
+/* The rest of a genre's band: the instrument (ROLE_*) NEW FROM STYLE in the
+ * browser puts on T5-T8 (k = 0..3), next to the style's four parts on T1-T4.
+ * *style_out gets the genre it plays in (usually `style` itself). The
+ * docs/ableton-starter-pack sheet's first setup for each genre follows this. */
+int         style_extra_role(int style, int k, int *style_out);
 /* Short generator name for the grid ("MANUAL", "EUCLID", "CA", ...), <= 6 chars. */
 const char *gen_short_name(int type);
 

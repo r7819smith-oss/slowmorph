@@ -191,6 +191,27 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(eh === 5, `euclid lane with 5 hits (${eh})`);
 }
 
+// NEW FROM STYLE fills all 8 tracks: T1-T4 the style's parts, T5-T8 its other
+// instruments (the Ableton starter pack's first setup follows this)
+{
+  const core = await loadCore(wasm);
+  const styles = core.styles(), x = core.x;
+  x.gv_set_style(styles.indexOf('DUB TECHNO'));
+  x.gv_new_from_style();
+  const R = { ASIS: 0, DRUMS: 1, BASS: 2, PADS: 3, SYNTH: 4, ARP: 7, PERC: 9 };
+  ok([0, 1, 2, 3].every(t => x.gv_role(t) === R.ASIS), 'T1-T4 are the style parts (AS MADE)');
+  ok(x.gv_role(4) === R.PADS && x.gv_role(5) === R.PERC && x.gv_role(6) === R.SYNTH && x.gv_role(7) === R.ARP,
+     'DUB TECHNO T5-T8: PADS PERC SYNTH ARP');
+  ok(x.gv_type(5) === 1, 'T6 PERC is a drum track');
+  ok([4, 5, 6, 7].every(t => styles[x.gv_role_style(t)] === 'DUB TECHNO'), 'T5-T8 play in DUB TECHNO');
+  let hits = 0;
+  for (let t = 4; t < 8; t++) for (let i = 0; i < x.gv_len(t); i++) hits += x.gv_step_on(t, i) ? 1 : 0;
+  ok(hits > 0, `T5-T8 have patterns (${hits} steps)`);
+  x.gv_set_style(styles.indexOf('AMBIENT'));
+  x.gv_new_from_style();
+  ok(x.gv_role(5) === R.PADS && styles[x.gv_role_style(5)] === 'DRONE', 'AMBIENT T6 is PADS / DRONE');
+}
+
 // instrument + style per track, FUNK, piano roll clicks
 {
   const core = await loadCore(wasm);

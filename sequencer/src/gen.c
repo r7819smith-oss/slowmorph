@@ -942,6 +942,36 @@ static const int8_t *role_prog(const Seq *s, int st) {
     return PROGS[((unsigned)s->root + (unsigned)s->scale * 5u) % NPROGS];
 }
 
+/* T5-T8 for NEW FROM STYLE in the browser: {role, genre} (genre -1 = the
+ * style itself). Chosen to fill what T1-T4 leave out; the Ableton starter
+ * pack (docs/ableton-starter-pack.md, setup 1) recommends sounds for them. */
+static const int8_t EXTRA[STYLE_COUNT][4][2] = {
+    [STYLE_AMBIENT] = {{ROLE_PADS, -1}, {ROLE_PADS, STYLE_DRONE}, {ROLE_PERC, -1}, {ROLE_TEXTURE, STYLE_DRONE}},
+    [STYLE_TECHNO] = {{ROLE_PERC, -1}, {ROLE_SYNTH, -1}, {ROLE_PADS, STYLE_DUBTECHNO}, {ROLE_TEXTURE, -1}},
+    [STYLE_MELODIC] = {{ROLE_KEYS, -1}, {ROLE_PADS, -1}, {ROLE_DRUMS, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_BLANK] = {{ROLE_ASIS, -1}, {ROLE_ASIS, -1}, {ROLE_ASIS, -1}, {ROLE_ASIS, -1}},
+    [STYLE_DRONE] = {{ROLE_PADS, STYLE_AMBIENT}, {ROLE_TEXTURE, -1}, {ROLE_ARP, STYLE_AMBIENT}, {ROLE_PERC, -1}},
+    [STYLE_HIPHOP] = {{ROLE_PERC, -1}, {ROLE_PADS, -1}, {ROLE_STAB, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_DNB] = {{ROLE_KEYS, -1}, {ROLE_LEAD, -1}, {ROLE_PERC, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_HOUSE] = {{ROLE_PERC, -1}, {ROLE_STAB, -1}, {ROLE_PADS, -1}, {ROLE_ARP, -1}},
+    [STYLE_TRIPHOP] = {{ROLE_KEYS, -1}, {ROLE_PERC, -1}, {ROLE_TEXTURE, -1}, {ROLE_STAB, -1}},
+    [STYLE_FUNK] = {{ROLE_PERC, -1}, {ROLE_STAB, -1}, {ROLE_ARP, -1}, {ROLE_PADS, -1}},
+    [STYLE_DEEPHOUSE] = {{ROLE_PERC, -1}, {ROLE_PADS, -1}, {ROLE_STAB, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_DUBTECHNO] = {{ROLE_PADS, -1}, {ROLE_PERC, -1}, {ROLE_SYNTH, -1}, {ROLE_ARP, -1}},
+    [STYLE_TRANCE] = {{ROLE_PADS, -1}, {ROLE_PERC, -1}, {ROLE_STAB, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_SYNTHWAVE] = {{ROLE_PADS, -1}, {ROLE_STAB, -1}, {ROLE_PERC, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_LOFI] = {{ROLE_PERC, -1}, {ROLE_PADS, -1}, {ROLE_TEXTURE, -1}, {ROLE_ARP, -1}},
+    [STYLE_GARAGE] = {{ROLE_PERC, -1}, {ROLE_STAB, -1}, {ROLE_PADS, -1}, {ROLE_TEXTURE, -1}},
+    [STYLE_REGGAE] = {{ROLE_PERC, -1}, {ROLE_STAB, -1}, {ROLE_KEYS, -1}, {ROLE_TEXTURE, -1}},
+};
+
+int style_extra_role(int style, int k, int *style_out) {
+    int st = style_idx(style);
+    k = part_idx(k);
+    if (style_out) *style_out = EXTRA[st][k][1] < 0 ? st : EXTRA[st][k][1];
+    return EXTRA[st][k][0];
+}
+
 int style_role_apply(Seq *s, int t, int style, int role) {
     ensure_styles();
     if (t < 0 || t >= SEQ_TRACKS || role <= ROLE_ASIS || role >= ROLE_COUNT) return -1;
