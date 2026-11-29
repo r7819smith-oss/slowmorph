@@ -2217,7 +2217,7 @@ W16. Browser NEW FROM STYLE in DUB TECHNO: T5 PADS, T6 PERC (drum grid,
     shaker/rim/conga/bell lanes), T7 SYNTH, T8 ARP all play; matches setup 1
     of the starter pack. Lock a track first: it stays.
 
-W17. Timing (since PR 54): Ableton as the clock, a TECHNO or HOUSE drum
+W17. Timing (since PR 55): Ableton as the clock, a TECHNO or HOUSE drum
     track on T1 sending to a Drum Rack, 4 bars of 16th hats. Play for a few
     minutes while clicking round the page and opening EXPORT MIDI: the hats
     stay tight, no flams or wobble. Change Ableton's tempo while it plays:
@@ -2226,7 +2226,7 @@ W17. Timing (since PR 54): Ableton as the clock, a TECHNO or HOUSE drum
     ms negative. A track with SHUFFLE, NEVER ON GRID, SPREAD or offsets on
     the STEP page is meant to sit off the grid: check with those off.
 
-Timing in the browser (PR 54): Ableton's clock used to run a clock's first
+Timing in the browser (PR 55): Ableton's clock used to run a clock's first
 engine tick only when the clock message reached the page, and its notes went
 to Web MIDI stamped with that clock's arrival time, already past, so they
 went out "now": late by however busy the page was (drawing, garbage
