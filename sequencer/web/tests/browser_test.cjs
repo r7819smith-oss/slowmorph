@@ -290,6 +290,12 @@ const fakeMidi = () => {
   await page.selectOption('#afevery', '4');
   ok(await page.evaluate(() => window.genvolve.core.x.gv_auto_fill()) === 4, 'AUTO FILL every 4 bars');
   await page.selectOption('#afevery', '0');
+  await page.selectOption('#mphto', '0');
+  await page.click('#mphgo');
+  ok(await page.waitForFunction(() => document.getElementById('mphgo').textContent === 'STOP', null, { timeout: 2000 }).then(() => true, () => false)
+    && await page.evaluate(() => window.genvolve.core.x.gv_morph_left(0) === 4), 'MORPH to scene 1 starts (STOP shown)');
+  await page.click('#mphgo');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_morph_left(0) === 0), 'and STOP stops it');
   await page.keyboard.press('n');
 
   // one screen: on a laptop-sized window the page does not scroll; the

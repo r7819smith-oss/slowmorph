@@ -2448,6 +2448,22 @@ each track's generator state from the seed, then runs NEW FROM STYLE, so
 nothing from before changes the result. The last 12 seeds are kept in the
 page's preferences.
 
+W29. Morph and tempo glide (PR 67), LIVE tab, MORPH row: store scene 1,
+    change several tracks (or NEW FROM STYLE), play. MORPH TO SCENE 1 OVER
+    8 BARS: each bar more of the steps go back to scene 1, and on bar 8 it
+    is scene 1 again (the button shows STOP while it glides). With GENVOLVE
+    IS THE CLOCK: TEMPO TO 140 OVER 8 BARS, GLIDE: the tempo rises bar by
+    bar and stops at 140. With Ableton as the clock GLIDE says to use
+    Ableton's tempo automation.
+
+Morph and tempo glide (PR 67): in the shared engine, not saved.
+SeqTrack.morph_slot / morph_left: at each bar line gen_morph and
+gen_drum_morph move ceil(100 / bars left) % of the steps that still differ,
+so the last bar takes all of them (and the slot's length). Seq.bpm_to /
+bpm_left: BPM moves (to - bpm) / left each bar line. A rate glide is not
+there: step rates are a few fixed values, so a glide between them would
+only be a jump; MORPH to a scene whose tracks have other rates is the way.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

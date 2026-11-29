@@ -86,6 +86,7 @@ void seq_init(Seq *s, SeqSend send, void *ctx) {
         tr->cc_num = 74;             /* CC LANE: off, on the usual filter cutoff CC */
         memset(tr->cc_val, SEQ_CC_NONE, sizeof tr->cc_val);
         tr->cc_last = SEQ_CC_NONE;
+        tr->morph_slot = -1;
         for (int l = 0; l < SEQ_LANES; l++)
             for (int i = 0; i < SEQ_STEPS; i++) tr->drum.prob[l][i] = tr->drum_anchor.prob[l][i] = 100;
         for (int k = 0; k < SEQ_SLOTS; k++) tr->slot[k].drum = tr->drum;
@@ -433,6 +434,22 @@ void seq_tick(Seq *s) {
         uint32_t bar = now / (SEQ_PPQN * 4);
         if (live_bar(s, bar)) return;   /* SONG LENGTH reached, or a stop waiting for the bar line */
         for (int t = 0; t < SEQ_TRACKS; t++) seq_chain_bar(s, t, bar);
+        for (int t = 0; t < SEQ_TRACKS; t++) {   /* MORPH */
+            SeqTrack *tr = &s->track[t];
+            if (!tr->morph_left || tr->morph_slot < 0) continue;
+            const SeqSlot *sl = &tr->slot[tr->morph_slot];
+            int pct = (100 + tr->morph_left - 1) / tr->morph_left;
+            if (sl->used && !tr->locked) {
+                if (tr->morph_left == 1) tr->len = sl->len ? sl->len : tr->len;
+                gen_morph(s, t, sl->step, pct);
+                gen_drum_morph(s, t, &sl->drum, pct);
+            }
+            if (--tr->morph_left == 0) tr->morph_slot = -1;
+        }
+        if (s->bpm_left) {   /* TEMPO GLIDE */
+            s->bpm += (s->bpm_to - s->bpm) / s->bpm_left;
+            if (--s->bpm_left == 0) s->bpm = s->bpm_to;
+        }
         /* Rests: after a rest ends the track plays at least one bar. */
         for (int t = 0; t < SEQ_TRACKS; t++) {
             SeqTrack *tr = &s->track[t];
@@ -1000,6 +1017,20 @@ void seq_chain_set(Seq *s, int t, const uint8_t *seq, int n, int bars, int morph
     tr->chain_bars = (uint8_t)(bars <= 1 ? 1 : bars <= 2 ? 2 : bars <= 4 ? 4 : bars <= 8 ? 8 : 16);
     tr->chain_morph = (uint8_t)clampi(morph, 0, 100);
     if (n) seq_slot_recall(s, t, tr->chain[0]);
+}
+
+void seq_morph_to(Seq *s, int t, int k, int bars) {
+    if (t < 0 || t >= SEQ_TRACKS) return;
+    SeqTrack *tr = &s->track[t];
+    if (bars <= 0 || k < 0 || k >= SEQ_SLOTS || !tr->slot[k].used) { tr->morph_left = 0; tr->morph_slot = -1; return; }
+    tr->morph_slot = (int8_t)k;
+    tr->morph_left = (uint8_t)clampi(bars, 1, 64);
+}
+
+void seq_bpm_glide(Seq *s, int bpm, int bars) {
+    s->bpm_to = (uint16_t)clampi(bpm, 30, 300);
+    s->bpm_left = (uint8_t)clampi(bars, 0, 64);
+    if (!s->bpm_left) s->bpm_to = 0;
 }
 
 void seq_chain_bar(Seq *s, int t, uint32_t bar) {

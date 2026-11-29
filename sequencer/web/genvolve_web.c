@@ -424,6 +424,23 @@ EXPORT void gv_set_cc_val(int t, int i, int v) {
     S.track[t].cc_last = SEQ_CC_NONE;
 }
 
+/* ---- MORPH and TEMPO GLIDE (LIVE tab) ----
+ * gv_morph_to(t, k, bars): t < 0 = every track that has slot k (a scene). */
+EXPORT int gv_morph_to(int t, int k, int bars) {
+    int n = 0;
+    for (int i = t < 0 ? 0 : t; i < (t < 0 ? SEQ_TRACKS : t + 1) && i < SEQ_TRACKS; i++) {
+        if (S.track[i].locked || (k >= 0 && k < SEQ_SLOTS && !S.track[i].slot[k].used)) continue;
+        seq_morph_to(&S, i, k, bars);
+        n += S.track[i].morph_left > 0;
+    }
+    return n;
+}
+EXPORT int gv_morph_left(int t) { return S.track[t].morph_left; }
+EXPORT int gv_morph_slot(int t) { return S.track[t].morph_slot; }
+EXPORT void gv_bpm_glide(int bpm, int bars) { seq_bpm_glide(&S, bpm, bars); }
+EXPORT int gv_bpm_glide_left(void) { return S.bpm_left; }
+EXPORT int gv_bpm_glide_to(void) { return S.bpm_to; }
+
 /* ---- variation (LIVE tab) ----
  * MUTATE: one pass of evolution at `amount` % on track t (or every track,
  * t < 0), with the track's EVOLVE kinds (pitch, rhythm and velocity if none

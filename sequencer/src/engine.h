@@ -196,6 +196,10 @@ typedef struct {
     uint8_t cc_on, cc_num;
     uint8_t cc_val[SEQ_STEPS];  /* 0..127, SEQ_CC_NONE = keep the last value */
     uint8_t cc_last;            /* value last sent (not saved) */
+    /* MORPH (not saved): the steps move towards slot morph_slot over the
+     * next morph_left bar lines, arriving on the last one. */
+    int8_t morph_slot;
+    uint8_t morph_left;
 } SeqTrack;
 
 /* Live playing and recording (M > LIVE; live.h has the functions). The
@@ -270,6 +274,8 @@ typedef struct {
     uint32_t idle_tick; /* tick counter while stopped, for the free-running clock */
     int resync;         /* send Stop+Start at the next bar boundary (after a MIDI reconnect) */
     uint32_t rng;
+    uint16_t bpm_to;     /* TEMPO GLIDE (not saved): BPM to reach ... */
+    uint8_t bpm_left;    /* ...over this many more bar lines; 0 = off */
     uint8_t lane_note[SEQ_LANES];                 /* DRUM MAP: MIDI note of each lane, shared by every drum track */
     char lane_name[SEQ_LANES][SEQ_LANE_NAME + 1];
     int aud_note, aud_ch, aud_left;               /* a note auditioned from the UI: ticks until its note-off (0 = none) */
@@ -412,6 +418,11 @@ void seq_slot_name(const Seq *s, int t, int k, char *out);
 void seq_chain_set(Seq *s, int t, const uint8_t *seq, int n, int bars, int morph);
 /* Called at every bar boundary by seq_tick (bar counts from 1). */
 void seq_chain_bar(Seq *s, int t, uint32_t bar);
+/* MORPH: move track t's steps to slot k over `bars` bar lines (a share of
+ * the steps still different each bar, all of them on the last); bars 0
+ * stops it. TEMPO GLIDE: BPM to `bpm` over `bars` bar lines. */
+void seq_morph_to(Seq *s, int t, int k, int bars);
+void seq_bpm_glide(Seq *s, int bpm, int bars);
 
 void seq_note_name(int note, char out[8]);   /* 60 -> "C4" */
 
