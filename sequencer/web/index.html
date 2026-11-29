@@ -22,15 +22,20 @@
   <span id="tempo" data-help="The tempo. With Ableton as the clock it is read from Ableton's MIDI clock." class="pill">120 BPM</span>
   <label id="sendclockwrap" data-help="With Genvolve as the clock: also send MIDI clock and Start/Stop, so Ableton (set to EXT) can follow."><input type="checkbox" id="sendclock"> SEND CLOCK</label>
   <span id="clockstatus" class="status"></span>
+  <span class="hright">
+    <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
+    <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">HELP</button>
+  </span>
 </header>
 <nav>
   <label>OUT <select id="out" data-help="Where the notes go. Choose IAC Driver Bus 1 for Ableton. Tracks T1-T8 send on MIDI channels 1-8 (or the channel set on the TRACK card)."></select></label>
+  <button id="portsbtn" data-help="Send tracks to different MIDI ports: Ableton, the FM1 and the Digitone together.">PER TRACK</button>
   <label id="inwrap">CLOCK IN <select id="in" data-help="Where Ableton's clock comes in. Choose IAC Driver Bus 2 (Ableton: Out Bus 2, Sync on)."></select></label>
   <label id="keyswrap">KEYS <select id="keysin" data-help="A MIDI keyboard (or pads) to play into Genvolve. NONE leaves it to Ableton."></select>
     <select id="keysmode" data-help="What the keyboard does. PLAY: you hear it on the selected track's channel. RECORD: what you play goes into the selected track (playing: on the nearest step; stopped: step by step from the selected step, hold keys for a chord on a POLY track; drum tracks: the DRUM MAP note picks the lane). TRANSPOSE: a key moves every note into that key at the next bar line. SET KEY: a key sets KEY, as the KEY CHANGE setting says.">
       <option value="play">PLAY</option><option value="record">RECORD</option><option value="transpose">TRANSPOSE</option><option value="key">SET KEY</option></select></label>
   <label>STYLE <select id="style" data-help="The song's music style. NEW FROM STYLE then makes a whole new set of tracks in it, with its tempo and key."></select></label>
-  <label data-help="The MIDI note each drum lane sends">DRUM MAP <select id="drummap" data-help="The MIDI note each drum lane sends. GM matches an Ableton Drum Rack (kick 36 = C1)."></select></label>
+  <label data-help="The MIDI note each drum lane sends">DRUMS <select id="drummap" data-help="The MIDI note each drum lane sends. GM matches an Ableton Drum Rack (kick 36 = C1)."></select></label>
   <button id="newstyle" data-help="A whole band in the STYLE chosen to the left, with its tempo and key: 8 tracks: the style's four parts and its other instruments (see the TRACK card's INSTRUMENT). Drums are always T1 and percussion T5, as on the Ableton starter pack. Locked tracks stay. Click twice. UNDO brings the old ones back.">NEW FROM STYLE</button>
   <span class="sep"></span>
   <button id="undo" data-help="Undo the last pattern change (Cmd/Ctrl+Z). Up to 32 steps back.">UNDO</button>
@@ -40,9 +45,7 @@
   <button id="savefile" data-help="Save the pattern as a .pat file, which the handheld can open too.">SAVE</button>
   <input type="file" id="fileinput" accept=".pat,.txt,text/plain" hidden>
   <button id="sharebtn" data-help="Share the whole set (every track, the song, scenes, arrangement and LFOs) as a link, or as a .pat file for the handheld.">SHARE</button>
-  <button id="exportbtn" data-help="Export bars of the pattern as MIDI files, exact to the bar, to drag into Ableton clips.">EXPORT MIDI</button>
-  <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
-  <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">HELP</button>
+  <button id="exportbtn" data-help="Export bars of the pattern as MIDI files, exact to the bar, to drag into Ableton clips.">EXPORT</button>
   <span id="msg" class="msg"></span>
 </nav>
 <div id="nomidi" class="banner" hidden></div>
@@ -129,6 +132,13 @@
   <section id="inspector" class="inspector"></section>
 </main>
 
+<section id="ports" class="help xport" hidden>
+  <button id="pclose" class="close" data-help="Close this panel.">CLOSE</button>
+  <h2>A MIDI PORT FOR EACH TRACK</h2>
+  <p>Each track can go to its own port, so Ableton (IAC Bus 1), the FM1 and the Digitone (USB) can all play from Genvolve at once. Notes go out on the track's MIDI channel (TRACK card); if two tracks share a channel, both ports get both. With GENVOLVE IS THE CLOCK and SEND CLOCK, every port in use gets the clock and Start/Stop. These choices stay in this browser (they are not part of a shared set).</p>
+  <p class="xrow" id="portlist"></p>
+  <p class="xrow"><button id="pallmain" data-help="Every track back to MIDI OUT.">ALL TO MIDI OUT</button></p>
+</section>
 <section id="share" class="help xport" hidden>
   <button id="sclose" class="close" data-help="Close this panel.">CLOSE</button>
   <h2>SHARE THIS SET</h2>
@@ -190,6 +200,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Per-track ports:</b> PER TRACK sends any track to its own MIDI port (the FM1 or the Digitone on USB) while the rest go to MIDI OUT.</li>
     <li><b>Groove (LIVE tab):</b> MPC swing, LAID BACK, PUSHED, HUMAN, DRUNK or ACCENTS written into a track's timing and velocities; FLAT puts the timing straight again.</li>
     <li><b>Call and response (LIVE tab):</b> one track answers another: the call's phrase comes back later, in its gaps, as an echo, a third up or down, upside down or an octave up.</li>
     <li><b>Morph (LIVE tab):</b> MORPH glides every track (or one) to a stored scene over 2-32 bars, a share of the steps each bar. TEMPO GLIDE moves the tempo bar by bar, with Genvolve as the clock.</li>
