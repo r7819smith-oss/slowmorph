@@ -8,7 +8,7 @@ import { Clock } from './clock.js';
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', folded: [], cardsH: 0, view: 'edit' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', folded: [], cardsH: 0, view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -16,6 +16,8 @@ function readPrefs() {
       if (typeof v.sendClock === 'boolean') p.sendClock = v.sendClock;
       if (typeof v.out === 'string') p.out = v.out;
       if (typeof v.in === 'string') p.in = v.in;
+      if (typeof v.keysIn === 'string') p.keysIn = v.keysIn;
+      if (['play', 'record', 'transpose', 'key'].includes(v.keysMode)) p.keysMode = v.keysMode;
       if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
       if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
       if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
@@ -26,7 +28,7 @@ function readPrefs() {
 const prefs = readPrefs();
 const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
-let core, clock, midi = null, out = null, inp = null;
+let core, clock, midi = null, out = null, inp = null, keysPort = null;
 let msgUntil = 0;
 
 function say(text) { if (text) { $('msg').textContent = text; msgUntil = performance.now() + 3000; } }
@@ -120,8 +122,16 @@ function fillPorts() {
   };
   const o = fill($('out'), midi.outputs, prefs.out, /bus\s*1/i);
   const i = fill($('in'), midi.inputs, prefs.in, /bus\s*2/i);
+  // KEYS: only the port chosen before (none at first)
+  const ks = $('keysin');
+  ks.innerHTML = '';
+  ks.add(new Option('NONE', ''));
+  for (const p of midi.inputs.values()) ks.add(new Option(p.name, p.id));
+  const kp = prefs.keysIn ? [...midi.inputs.values()].find((p) => p.id === prefs.keysIn || p.name === prefs.keysIn) || null : null;
+  ks.value = kp ? kp.id : '';
+  $('keysmode').hidden = !kp;
   useOut(o);
-  useIn(i);
+  useIn(i, kp);
 }
 
 function useOut(port) {
@@ -134,11 +144,52 @@ function useOut(port) {
 // a statechange of its own, and rewiring on that again would go round and
 // round.
 const onClockIn = (e) => guard('clock in', () => clock.midiIn(e.data, e.timeStamp));
-function useIn(port) {
-  if (inp === port) return;
-  if (inp) inp.onmidimessage = null;
+const onKeysIn = (e) => guard('keys in', () => keysIn(e.data, e.timeStamp));
+const onBothIn = (e) => { onClockIn(e); onKeysIn(e); };
+function useIn(port, keys = keysPort) {
+  if (inp === port && keysPort === keys) return;
+  for (const p of [inp, keysPort]) if (p && p !== port && p !== keys) p.onmidimessage = null;
+  if (keysPort && keysPort !== keys) keysOff();
   inp = port;
-  if (inp) inp.onmidimessage = onClockIn;
+  keysPort = keys;
+  if (inp && inp === keysPort) { if (inp.onmidimessage !== onBothIn) inp.onmidimessage = onBothIn; return; }
+  if (inp && inp.onmidimessage !== onClockIn) inp.onmidimessage = onClockIn;
+  if (keysPort && keysPort.onmidimessage !== onKeysIn) keysPort.onmidimessage = onKeysIn;
+}
+
+// ---------------------------------------------------------------- MIDI keyboard
+// keys held: note -> { ch } (the channel PLAY / RECORD sent it on)
+const held = new Map();
+function keysOff() {
+  for (const [n, h] of held) if (h.ch >= 0) send([0x80 | h.ch, n, 0], performance.now());
+  held.clear();
+}
+function keysIn(data, t) {
+  const st = data[0] & 0xF0;
+  if (st !== 0x90 && st !== 0x80) return;
+  const note = data[1] & 127, vel = data[2] & 127, x = core.x;
+  if (st === 0x80 || vel === 0) {
+    const h = held.get(note);
+    held.delete(note);
+    if (h && h.ch >= 0) send([0x80 | h.ch, note, 0], performance.now());
+    if (!held.size) x.gv_rec_reset();
+    return;
+  }
+  const mode = prefs.keysMode, tr = x.gv_sel_track(), chord = held.size > 0;
+  const now = performance.now();
+  if (mode === 'transpose' || mode === 'key') {
+    held.set(note, { ch: -1 });
+    edit(() => x.gv_key_from_note(note, mode === 'transpose' ? 1 : 0));
+    say(mode === 'transpose' ? `EVERY NOTE MOVES TO ${core.text(P.ROOT, note % 12)} AT THE BAR LINE` : `KEY ${core.text(P.ROOT, note % 12)}`);
+    return;
+  }
+  const ch = x.gv_channel(tr);
+  held.set(note, { ch });
+  send([0x90 | ch, note, vel], now);
+  if (mode !== 'record') return;
+  let i = -1;
+  edit(() => { i = x.gv_rec_note(tr, note, vel, clock.ticksAhead(Math.min(t || now, now)), chord ? 1 : 0); });
+  if (i >= 0) say(`REC T${tr + 1} STEP ${i + 1} ${core.noteName(note)}`);
 }
 
 function portList() {
@@ -1031,6 +1082,9 @@ function wire() {
   $('sendclock').onchange = (e) => { prefs.sendClock = e.target.checked; savePrefs(); clock.setSendClock(prefs.sendClock); };
   $('out').onchange = (e) => { const p = midi && midi.outputs.get(e.target.value); prefs.out = p ? p.name : ''; savePrefs(); useOut(p || null); };
   $('in').onchange = (e) => { const p = midi && midi.inputs.get(e.target.value); prefs.in = p ? p.name : ''; savePrefs(); useIn(p || null); };
+  $('keysin').onchange = (e) => { const p = midi && midi.inputs.get(e.target.value); prefs.keysIn = p ? p.name : ''; savePrefs(); useIn(inp, p || null); $('keysmode').hidden = !p; };
+  $('keysmode').value = prefs.keysMode;
+  $('keysmode').onchange = (e) => { prefs.keysMode = e.target.value; savePrefs(); keysOff(); };
   $('savefile').onclick = download;
   $('openfile').onclick = () => $('fileinput').click();
   $('fileinput').onchange = async (e) => {

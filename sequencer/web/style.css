@@ -24,7 +24,7 @@ label { color: var(--dim); display: inline-flex; align-items: center; gap: 6px; 
 .bpmbtns button { padding: 2px 7px; }
 .sep { width: 1px; height: 20px; background: var(--line); }
 .banner { background: #3a1d1d; color: #ffd0d0; padding: 10px 14px; border-bottom: 1px solid var(--mute); }
-.msg { margin-left: auto; color: var(--on2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
+.msg { margin-left: auto; flex: 1 1 0; min-width: 0; text-align: right; color: var(--on2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 40%; }
 main { padding: 0 14px 30px; }
 h2 { font-size: 12px; letter-spacing: 1px; color: var(--dim); margin: 14px 0 6px; font-weight: 600; }
 h2 .trk { color: var(--cur); }
@@ -206,3 +206,9 @@ body { padding-bottom: 46px; }
 .arow button { padding: 0 7px; }
 .abar { display: block; height: 6px; background: #0b0c12; border-radius: 3px; overflow: hidden; }
 .abar b { display: block; height: 100%; background: var(--play); }
+
+/* KEYS (MIDI keyboard) in the top bar: kept narrow so the bar fits */
+#keysin { max-width: 105px; }
+#keysmode { max-width: 92px; }
+nav #out, nav #in { max-width: 140px; }
+#keysmode[hidden] { display: none; }

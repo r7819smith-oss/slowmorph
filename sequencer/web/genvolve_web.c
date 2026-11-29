@@ -358,6 +358,59 @@ EXPORT void gv_roll_click(int t, int i, int note) {
     else if (!S.playing) seq_audition(&S, S.track[t].channel, note, st->vel);
 }
 
+/* ---- a MIDI keyboard into the pattern (browser only) ----
+ * gv_rec_note writes a played note into track t. Playing: on the step nearest
+ * to when it was played (`ahead` = how many ticks the engine has already run
+ * past that moment, as the page works ahead of time). Stopped: on the
+ * selected step, which then moves on one (step record). `chord` = another
+ * key is still held: the note joins the step written last (POLY tracks), or
+ * replaces it. Drum tracks: the note picks the lane with that DRUM MAP note.
+ * Returns the step written, or -1. */
+static int rec_last = -1;
+EXPORT int gv_rec_note(int t, int note, int vel, int ahead, int chord) {
+    if (t < 0 || t >= SEQ_TRACKS || note < 0 || note > 127) return -1;
+    SeqTrack *tr = &S.track[t];
+    int len = tr->len ? tr->len : 1;
+    int i;
+    U.track = t;
+    if (chord && rec_last >= 0 && rec_last < len) i = rec_last;
+    else if (S.playing && !S.live.count_left) {
+        int64_t at = (int64_t)S.tick - 1 - (ahead > 0 ? ahead : 0) - (int64_t)tr->origin;
+        int tps = seq_track_tps(tr);
+        if (at < 0) at = 0;
+        i = (int)(((at + tps / 2) / tps) % len);
+    } else {
+        i = U.step % len;
+        U.step = (i + 1) % len;
+    }
+    vel = clampi(vel, 1, 127);
+    if (is_drums(t)) {
+        int l = -1;
+        for (int k = 0; k < SEQ_LANES; k++) if (S.lane_note[k] == note) { l = k; break; }
+        if (l < 0) { snprintf(U.msg, sizeof U.msg, "NOTE %d IS NOT IN THE DRUM MAP", note); if (!S.playing) U.step = i; return -1; }
+        remember("RECORD");
+        SeqDrums *d = &tr->drum;
+        d->vel[l][i] = (uint8_t)vel;
+        d->prob[l][i] = 100;
+        d->rat[l][i] = d->cond[l][i] = 0;
+        U.lane = l;
+    } else {
+        SeqStep *st = &tr->step[i];
+        remember("RECORD");
+        if (chord && i == rec_last && st->on && tr->poly) {
+            if (!seq_step_has_note(&S, st, note) && seq_step_add_note(&S, t, i, note) < 0) say("A STEP HOLDS UP TO 4 NOTES, IN THE SCALE");
+        } else {
+            st->on = 1;
+            st->note = (uint8_t)note;
+            st->vel = (uint8_t)vel;
+            if (!st->prob) st->prob = 100;
+            memset(st->more, 0, sizeof st->more);
+        }
+    }
+    rec_last = i;
+    return i;
+}
+EXPORT void gv_rec_reset(void) { rec_last = -1; }
 /* ---- settings for the page's menus, number boxes and faders ----
  *
  * Every setting has an id (P_*). The page asks for its kind, range, name and
@@ -757,6 +810,15 @@ EXPORT int gv_param_group(void) { return P_GROUP; }
 EXPORT int gv_param_shown(void) { return P_SHOW; }
 EXPORT const char *gv_param_text(int id, int v) { text(id, v, VAL); return VAL; }
 EXPORT void gv_set(int id, int v) { if (id >= 0 && id < P_COUNT) set(id, v); }
+/* KEYS > TRANSPOSE / SET KEY: a key's note sets KEY. move = 1 moves every
+ * note there at the next bar line (MOVE ALL NOTES); 0 uses KEY CHANGE. */
+EXPORT void gv_key_from_note(int note, int move) {
+    int keep = U.snap;
+    if (move) U.snap = 2;
+    set(P_ROOT, ((note % 12) + 12) % 12);
+    U.snap = keep;
+}
+
 
 /* ---- LIVE and ARRANGE (the handheld's M > LIVE pages, live.c) ----
  * LIVE: per-track DENSITY (-100 thinner .. +100 busier, the pattern is not

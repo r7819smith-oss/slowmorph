@@ -12,9 +12,11 @@ const fakeMidi = () => {
   const out = { id: 'o1', name: 'IAC Driver Bus 1', send: (d, t) => sent.push({ d: Array.from(d), t: t || performance.now() }) };
   const inp = { id: 'i2', name: 'IAC Driver Bus 2', onmidimessage: null };
   window.__clockIn = (bytes) => inp.onmidimessage && inp.onmidimessage({ data: new Uint8Array(bytes), timeStamp: performance.now() });
+  const keys = { id: 'k1', name: 'Keystation 49', onmidimessage: null };
+  window.__keyIn = (bytes) => keys.onmidimessage && keys.onmidimessage({ data: new Uint8Array(bytes), timeStamp: performance.now() });
   navigator.requestMIDIAccess = async () => ({
     outputs: new Map([['o0', { id: 'o0', name: 'Other synth', send() {} }], ['o1', out]]),
-    inputs: new Map([['i1', { id: 'i1', name: 'IAC Driver Bus 1' }], ['i2', inp]]),
+    inputs: new Map([['i1', { id: 'i1', name: 'IAC Driver Bus 1' }], ['i2', inp], ['k1', keys]]),
     onstatechange: null,
   });
 };
@@ -209,6 +211,27 @@ const fakeMidi = () => {
   await page.keyboard.press('n');
   await page.waitForTimeout(100);
   ok(await page.$eval('#live', (e) => e.hidden), 'N: back to the notes');
+
+  // MIDI keyboard: KEYS starts at NONE; RECORD step-records into the selected track
+  ok(await page.$eval('#keysin', (s) => s.value) === '', 'KEYS starts at NONE');
+  await page.selectOption('#keysin', 'k1');
+  await page.selectOption('#keysmode', 'record');
+  const rec = await page.evaluate(async () => {
+    const g = window.genvolve;
+    if (g.core.playing()) g.clock.stopAt(performance.now());
+    g.core.x.gv_select(1, 3, 0);
+    window.__sent.length = 0;
+    window.__keyIn([0x90, 61, 99]); window.__keyIn([0x80, 61, 0]);
+    window.__keyIn([0x90, 63, 99]); window.__keyIn([0x80, 63, 0]);
+    const ch = g.core.x.gv_channel(1);
+    return { a: g.core.x.gv_step_note(1, 3), b: g.core.x.gv_step_note(1, 4), thru: window.__sent.filter((e) => e.d[0] === (0x90 | ch) && e.d[1] === 61).length,
+      offs: window.__sent.filter((e) => e.d[0] === (0x80 | ch) && e.d[1] === 61).length, clockStill: g.core.x.gv_sel_step() };
+  });
+  ok(rec.a === 61 && rec.b === 63 && rec.clockStill === 5, `KEYS RECORD: step record T2 steps 4, 5 (${rec.a}, ${rec.b})`);
+  ok(rec.thru >= 1 && rec.offs >= 1, 'and you hear what you play on the track\'s channel');
+  await page.click('#undo'); await page.click('#undo');
+  await page.selectOption('#keysmode', 'play');
+  await page.selectOption('#keysin', '');
 
   // one screen: on a laptop-sized window the page does not scroll; the
   // piano roll and the cards fold away, the other takes the room, and the

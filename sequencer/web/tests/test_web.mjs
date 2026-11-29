@@ -531,5 +531,44 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(stop.end === 3 * 384 && ons(stop.byTrack.get(0)).length === 32, 'a song set to STOP renders the same 3 bars');
 }
 
+// MIDI keyboard: step record, record while playing, drums by DRUM MAP, transpose
+{
+  const { core, clock } = await fresh();
+  const x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  x.gv_select(1, 4, 0);
+  ok(x.gv_rec_note(1, 60, 100, 0, 0) === 4 && x.gv_rec_note(1, 62, 90, 0, 0) === 5, 'stopped: step record from the selected step');
+  ok(x.gv_step_on(1, 4) && x.gv_step_note(1, 4) === 60 && x.gv_step_note(1, 5) === 62 && x.gv_step_vel(1, 5) === 90 && x.gv_sel_step() === 6, 'notes and velocity written, selection moved on');
+  ok(x.gv_rec_note(1, 64, 100, 0, 1) === 5 && x.gv_step_note(1, 5) === 64, 'a chord key (another held) stays on the same step');
+  x.gv_rec_reset();
+  clock.setMode('internal');
+  core.setBpm(120);
+  let now = 0;
+  clock.togglePlay(now);
+  for (; now <= 1000; now += 5) clock.pump(now);           // 1 s = 2 beats = step 8 (16ths)
+  const ahead = clock.ticksAhead(1000);
+  ok(ahead > 0 && ahead < 40, `the page runs ahead of time (${ahead} ticks)`);
+  const i = x.gv_rec_note(1, 67, 100, ahead, 0);
+  ok(i === 8 && x.gv_step_note(1, 8) === 67, `playing: lands on the nearest step (${i})`);
+  ok(x.gv_rec_note(1, 69, 100, clock.ticksAhead(1000 - 130), 0) === 8 - 1, 'a key 130 ms earlier lands a step earlier');
+  clock.togglePlay(now);
+  x.gv_select(3, 0, 0); core.set(P.TYPE, 1);
+  x.gv_select(3, 2, 0);
+  const lane = 1, ln = x.gv_lane_note(lane);
+  ok(x.gv_rec_note(3, ln, 80, 0, 0) === 2 && x.gv_drum_vel(3, lane, 2) === 80, `drum track: note ${ln} records lane ${lane + 1}`);
+  ok(x.gv_rec_note(3, 1, 80, 0, 0) === -1, 'a note not in the DRUM MAP is left out');
+  const root = core.param(P.ROOT).value;
+  x.gv_key_from_note(62, 0);
+  ok(core.param(P.ROOT).value === 2, 'SET KEY: D');
+  const before = x.gv_step_note(1, 4);
+  x.gv_key_from_note(65, 1);
+  clock.togglePlay(now);
+  for (let end = now + 2200; now < end; now += 5) clock.pump(now);
+  clock.togglePlay(now);
+  ok(core.param(P.ROOT).value === 5 && x.gv_step_note(1, 4) !== before, `TRANSPOSE: F at the bar line, notes moved (${before} -> ${x.gv_step_note(1, 4)})`);
+  ok(core.param(P.KEYMODE).value === 0 && root >= 0, 'KEY CHANGE setting left as it was');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);
