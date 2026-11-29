@@ -296,6 +296,10 @@ const fakeMidi = () => {
     && await page.evaluate(() => window.genvolve.core.x.gv_morph_left(0) === 4), 'MORPH to scene 1 starts (STOP shown)');
   await page.click('#mphgo');
   ok(await page.evaluate(() => window.genvolve.core.x.gv_morph_left(0) === 0), 'and STOP stops it');
+  const before3 = await page.evaluate(() => window.genvolve.core.save());
+  await page.click('#crgo');
+  ok(await page.evaluate((b) => window.genvolve.core.save() !== b && /T3 ANSWERS T2/.test(document.getElementById('msg').textContent), before3), 'WRITE THE ANSWER: T3 answers T2');
+  await page.click('#undo');
   await page.keyboard.press('n');
 
   // one screen: on a laptop-sized window the page does not scroll; the

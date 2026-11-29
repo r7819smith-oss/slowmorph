@@ -706,5 +706,29 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(bpms[0] > 120 && bpms[0] < 160 && bpms[3] === 160 && x.gv_bpm_glide_left() === 0, `TEMPO GLIDE 120 -> 160 over 4 bars (${bpms})`);
 }
 
+// CALL AND RESPONSE: T2 answers T1 in its gaps
+{
+  const core = await loadCore(wasm), x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  const pm = core.param(P.SCALE);
+  let maj = -1;
+  for (let v = pm.min; v <= pm.max; v++) if (core.text(P.SCALE, v) === 'MAJOR') maj = v;
+  core.set(P.KEYMODE, 0); core.set(P.SCALE, maj); core.set(P.ROOT, 0);
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  x.gv_select(0, 0, 0); core.set(P.LENGTH, 16);
+  [60, 62, 64, 65].forEach((n, i) => x.gv_roll_click(0, i, n));
+  x.gv_edit_begin(); const n = x.gv_respond(0, 1, 0, 0); x.gv_edit_end(0, 3);
+  const notes = (t) => { const a = []; for (let i = 0; i < x.gv_len(t); i++) a.push(x.gv_step_on(t, i) ? x.gv_step_note(t, i) : '.'); return a.join(' '); };
+  ok(n === 4 && notes(1) === '. . . . . . . . 60 62 64 65 . . . .', `ECHO after half the pattern (${notes(1)})`);
+  x.gv_respond(0, 1, 1, 2);
+  ok(notes(1) === '. . . . . . . . 64 65 67 69 . . . .', `UP A THIRD after two beats (${notes(1)})`);
+  x.gv_respond(0, 1, 3, 0);
+  ok(notes(1) === '. . . . . . . . 60 59 57 55 . . . .', `UPSIDE DOWN (${notes(1)})`);
+  x.gv_toggle(0, 9);  // the call plays on step 10: the answer leaves it
+  x.gv_respond(0, 1, 0, 0);
+  ok(!x.gv_step_on(1, 9), 'the answer stays out of the call\'s notes');
+  ok(x.gv_respond(0, 0, 0, 0) === -1, 'a track cannot answer itself');
+}
+
 console.log(`${passes} passed, ${fails} failed`);
 process.exit(fails ? 1 : 0);

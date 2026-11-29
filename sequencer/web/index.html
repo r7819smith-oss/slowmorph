@@ -99,6 +99,14 @@
       <button id="glgo" data-help="Start the tempo glide (click again to stop it).">GLIDE</button>
       <span id="mphstate" class="lvstate"></span>
     </div>
+    <div class="xrow lvbar vary">
+      <b class="vhead">CALL AND RESPONSE</b>
+      <select id="crdst" data-help="The track that answers. Its pattern is replaced (UNDO brings it back)."></select>
+      <label data-help="The track that calls: its phrase is the question.">ANSWERS <select id="crsrc"></select></label>
+      <label data-help="How the answer turns the call's phrase round.">WITH <select id="crhow"><option value="0">AN ECHO</option><option value="1" selected>THE CALL UP A THIRD</option><option value="2">THE CALL DOWN A THIRD</option><option value="3">THE CALL UPSIDE DOWN</option><option value="4">THE CALL AN OCTAVE UP</option></select></label>
+      <label data-help="How long after the call the answer comes. It only plays in the call's gaps, so the two take turns.">AFTER <select id="crafter"><option value="0">HALF THE PATTERN</option><option value="1">A BAR</option><option value="2">TWO BEATS</option><option value="3">A BEAT</option></select></label>
+      <button id="crgo" data-help="Write the answer into the answering track (its length and step rate become the call's).">WRITE THE ANSWER</button>
+    </div>
   </section>
   <section id="arrange" class="drums fold-body" hidden>
     <div class="xrow lvbar"><label data-help="Play the arrangement: Start (in Ableton or here) begins at section 1 and moves on by itself."><input type="checkbox" id="arron"> ARRANGE ON</label>
@@ -174,6 +182,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>Call and response (LIVE tab):</b> one track answers another: the call's phrase comes back later, in its gaps, as an echo, a third up or down, upside down or an octave up.</li>
     <li><b>Morph (LIVE tab):</b> MORPH glides every track (or one) to a stored scene over 2-32 bars, a share of the steps each bar. TEMPO GLIDE moves the tempo bar by bar, with Genvolve as the clock.</li>
     <li><b>Seeds:</b> type any word or number in SEED and press NEW FROM SEED: a whole new set in the STYLE. The same word and STYLE always give the same set back, so write the good ones down.</li>
     <li><b>Scale and chord lock:</b> the menu on the piano roll: SCALE ONLY gives rows only for the key's notes; CHORD TONES lights the current chord's notes and a click elsewhere takes the nearest one.</li>
