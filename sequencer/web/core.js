@@ -8,10 +8,12 @@ export const PARAMS = ['BPM', 'SWING', 'SCALE', 'ROOT', 'KEYMODE', 'HARM', 'HARM
   'GEN', 'P0', 'P1', 'P2', 'P3', 'BASE', 'SPAN', 'BUSY', 'ELANE', 'EHITS', 'EROT', 'XFORM', 'XAMT',
   'EVERY', 'AMOUNT', 'EVO0', 'EVO1', 'EVO2', 'EVO3', 'EVO4', 'EVO5', 'EVO6', 'EVO7', 'MINHITS', 'MAXHITS', 'PULL',
   'ON', 'NOTE', 'VEL', 'GATE', 'HOLD', 'NUDGE', 'PROB', 'LOCK', 'SCHORD', 'RATCHET', 'COND',
-  'DLANE', 'DVEL', 'DPROB', 'DRAT', 'DCOND', 'ROLE', 'RSTYLE'];
+  'DLANE', 'DVEL', 'DPROB', 'DRAT', 'DCOND', 'ROLE', 'RSTYLE',
+  'MOD_ON', 'LFO', 'LWAVE', 'LSYNC', 'LRATE', 'LPHASE', 'LHOLD', 'LSTOPHOLD',
+  'DEST', 'DON', 'DLFO', 'DTO', 'DCC', 'DLO', 'DHI', 'DINV'];
 export const P = Object.fromEntries(PARAMS.map((n, k) => [n, k]));
 export const KIND = { NUM: 0, CHOICE: 1, TOGGLE: 2 };
-export const GROUP = { SONG: 0, TRACK: 1, GEN: 2, EVOLVE: 3, STEP: 4 };
+export const GROUP = { SONG: 0, TRACK: 1, GEN: 2, EVOLVE: 3, STEP: 4, MOD: 5 };
 export const TRACKS = 8, STEPS = 32, LANES = 8, PPQN = 96;
 
 // The core only writes text to stdout/stderr (never in normal use) and never

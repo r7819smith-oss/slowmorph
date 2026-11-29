@@ -55,7 +55,7 @@ h2 .trk { color: var(--cur); }
 .lrow { grid-template-columns: 230px repeat(32, minmax(18px, 1fr)); }
 .drums { background: #14151e; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px 10px; margin-top: 10px; }
 
-.inspector { display: grid; grid-template-columns: repeat(5, minmax(230px, 1fr)); gap: 12px; margin-top: 14px; align-items: start; }
+.inspector { display: grid; grid-template-columns: repeat(6, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; align-items: start; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 12px 12px; }
 .card h2 .trk { color: var(--cur); }
 .ctl { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 7px 0; }
@@ -151,9 +151,22 @@ body { padding-bottom: 46px; }
   .folded-cards .cardsbar::after { content: ''; }
   .pkey, .pc { height: 13px; }
   .inspector { flex: 0 0 var(--cards-h, 40%); min-height: 0; margin-top: 0; padding-bottom: 6px; align-items: stretch;
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); overflow-x: auto; }
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(196px, 1fr); overflow-x: auto; }
   .card { overflow-y: auto; min-height: 0; }
   .card h2 { position: sticky; top: 0; background: var(--panel); margin: 0; padding: 10px 0 6px; z-index: 1; }
   .folded-editor .inspector { flex: 1 1 0; }
   .folded-cards .editor { flex: 1 1 0; }
 }
+
+/* MOD card meters */
+.modmeter { margin: 6px 0; font-size: 10px; color: var(--dim); }
+.mlfo, .mdest { display: grid; grid-template-columns: 44px 1fr; gap: 6px; align-items: center; margin: 2px 0; }
+.mdest { grid-template-columns: 1fr 60px 24px; cursor: pointer; color: var(--text); }
+.mdest:hover span { color: var(--cur); }
+.mlfo i, .mdest i { display: block; height: 6px; background: #0b0c12; border-radius: 3px; overflow: hidden; }
+.mlfo b, .mdest b { display: block; height: 100%; background: var(--cur); }
+.mdest b { background: var(--on); }
+.mdest em { font-style: normal; text-align: right; color: var(--on2); }
+.mdests { margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
+.mdests.off { opacity: .4; }
+.mnone { color: var(--dim); font-size: 10px; }

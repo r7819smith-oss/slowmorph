@@ -2295,6 +2295,21 @@ keep them. Smaller windows get the old scrolling page. The message line
 moved into the nav bar; OPEN FILE / SAVE FILE / SETUP + HELP are now OPEN,
 SAVE and HELP.
 
+W20. MOD card (PR 58): in Ableton put an Auto Filter on the T1 track.
+    MOD card: DESTINATION 1, tick SENDING, SENDS TO T1, CC NUMBER 74, LOW 20,
+    HIGH 100, LFO 1 SINE, SYNC TO TEMPO, CYCLE 1 BAR. Press Cmd+M in Ableton,
+    click the filter's Frequency knob, click SEND ONCE, Cmd+M again. Play:
+    the filter sweeps once a bar and the meter in the card moves with it.
+    MODULATION ON off: it stops. Save and reload: still set.
+
+MOD card (PR 58): the handheld's mod.c (4 LFOs, 16 CC destinations, rate
+limits, saved as mo/lf/md lines) was already in the wasm core and ticking;
+the browser now has the settings (P_MOD_ON .. P_DINV, group G_MOD, U.lfo and
+U.dest pick which LFO / destination the card shows), meters
+(gv_mod_lfo_out, gv_mod_value) and SEND ONCE (seq_mod_send_once) for
+Ableton's MIDI Map mode. CCs go out on the destination's channel(s) with the
+notes. MIDI export does not include them yet.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

@@ -56,7 +56,7 @@
     <div id="drumgrid" class="grid fold-body"></div>
   </section>
   </section>
-  <div id="cardsbar" class="cardsbar" data-help="Drag this bar up or down to share the room between the piano roll and the cards. Double-click it for the usual split. The triangle hides the cards (key C)."><button class="fold" data-fold="cards" data-help="Hide or show the cards (SONG, TRACK, GENERATE, EVOLVE, STEP; key C), to give the piano roll more room.">&#9662;</button> SONG &middot; TRACK &middot; GENERATE &middot; EVOLVE &middot; STEP</div>
+  <div id="cardsbar" class="cardsbar" data-help="Drag this bar up or down to share the room between the piano roll and the cards. Double-click it for the usual split. The triangle hides the cards (key C)."><button class="fold" data-fold="cards" data-help="Hide or show the cards (SONG, TRACK, GENERATE, EVOLVE, STEP, MOD; key C), to give the piano roll more room.">&#9662;</button> SONG &middot; TRACK &middot; GENERATE &middot; EVOLVE &middot; STEP &middot; MOD</div>
   <section id="inspector" class="inspector"></section>
 </main>
 
@@ -107,6 +107,7 @@
   <ul>
     <li><b>Grid:</b> click a step to switch it on or off. Shift-click (or right-click) just selects it, to edit it under STEP. Scroll the mouse wheel over a note to move it up or down (Shift: an octave). A drum track's row shows where any lane hits: select the track and its eight lanes open below.</li>
     <li><b>Piano roll:</b> click a note track's name and its piano roll opens under the grid. Click a square to put that step on that note, click it again to switch it off. HIGHER / LOWER / FIT move the view; dim rows are outside the scale. On a POLY track clicks add and remove chord notes.</li>
+    <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
     <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. The panel has the steps.</li>
