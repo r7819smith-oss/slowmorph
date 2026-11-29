@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Genvolve</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="logo">GENVOLVE <small>BROWSER</small></div>
+  <button id="play" title="Space">&#9654; PLAY</button>
+  <span id="pos" class="pill">STOPPED</span>
+  <label>CLOCK
+    <select id="clockmode">
+      <option value="ableton">ABLETON IS THE CLOCK</option>
+      <option value="internal">GENVOLVE IS THE CLOCK</option>
+    </select>
+  </label>
+  <span id="tempo" class="pill">120 BPM</span>
+  <label id="sendclockwrap"><input type="checkbox" id="sendclock"> SEND CLOCK</label>
+  <span id="clockstatus" class="status"></span>
+</header>
+<nav>
+  <label>MIDI OUT <select id="out"></select></label>
+  <label id="inwrap">CLOCK IN <select id="in"></select></label>
+  <label>STYLE <select id="style"></select></label>
+  <label title="The MIDI note each drum lane sends">DRUM MAP <select id="drummap"></select></label>
+  <button id="newstyle" title="Replaces T1-T4 (and T5-T8 if they are in use)">NEW FROM STYLE</button>
+  <span class="sep"></span>
+  <button id="undo" title="Ctrl/Cmd+Z">UNDO</button>
+  <button id="redo" title="Ctrl/Cmd+Shift+Z">REDO</button>
+  <span class="sep"></span>
+  <button id="openfile" title="Open a seq4h.pat, from the handheld too">OPEN FILE</button>
+  <button id="savefile" title="Save as a .pat file the handheld can open">SAVE FILE</button>
+  <input type="file" id="fileinput" accept=".pat,.txt,text/plain" hidden>
+  <button id="panic" title="Note off everywhere">PANIC</button>
+  <button id="helpbtn">SETUP + HELP</button>
+</nav>
+<div id="nomidi" class="banner" hidden></div>
+<div id="msg" class="msg"></div>
+
+<main>
+  <section id="grid" class="grid"></section>
+  <section id="drums" class="drums" hidden>
+    <h2 id="drumstitle">DRUMS</h2>
+    <div id="drumgrid" class="grid"></div>
+  </section>
+  <section id="inspector" class="inspector"></section>
+</main>
+
+<section id="help" class="help" hidden>
+  <button id="helpclose" class="close">CLOSE</button>
+  <h2>SET UP ON THE MAC (ONCE)</h2>
+  <ol>
+    <li><b>IAC Driver.</b> Open <i>Audio MIDI Setup</i> (Applications &gt; Utilities), choose <i>Window &gt; Show MIDI Studio</i>, double-click <i>IAC Driver</i>, tick <i>Device is online</i>. Bus 1 is there already. Click <b>+</b> to add <b>Bus 2</b> (for the clock). Apply.</li>
+    <li><b>Ableton</b> &gt; Settings &gt; <i>Link, Tempo &amp; MIDI</i>. Under <i>MIDI Ports</i>:
+      <ul>
+        <li><i>In: IAC Driver (Bus 1)</i>: <b>Track</b> on (the notes from Genvolve).</li>
+        <li><i>Out: IAC Driver (Bus 2)</i>: <b>Sync</b> on (Ableton's clock to Genvolve). Leave <i>Out: Bus 1</i> Sync off.</li>
+      </ul></li>
+    <li><b>Ableton tracks.</b> Make up to eight MIDI tracks with an instrument each. Set <i>MIDI From</i> to <i>IAC Driver (Bus 1)</i> and channel <i>Ch. 1</i> to <i>Ch. 8</i> (T1 = Ch. 1 ... T8 = Ch. 8), and Monitor to <b>In</b>. A drum track: put a Drum Rack on the channel of a DRUMS track. DRUM MAP GM matches a Drum Rack: kick 36 (Ableton calls it C1), snare 38, closed hat 42 ...</li>
+    <li><b>Here.</b> Open this page in <b>Chrome</b> or <b>Edge</b> (Safari has no Web MIDI) and allow MIDI when asked. MIDI OUT = <i>IAC Driver Bus 1</i>, CLOCK IN = <i>IAC Driver Bus 2</i> (picked for you when they exist).</li>
+    <li>Press <b>Play in Ableton</b>. Genvolve starts with it, on Ableton's tempo, and stops with it.</li>
+  </ol>
+  <p><b>Only one IAC bus?</b> That works too: choose Bus 1 for both, and turn on Sync for <i>Out: Bus 1</i>.</p>
+  <p><b>Genvolve as the clock instead:</b> choose GENVOLVE IS THE CLOCK and keep SEND CLOCK on. In Ableton turn <b>Sync</b> on for <i>In: IAC Driver (Bus 1)</i> and press EXT at the top left. Then Play here starts Ableton too.</p>
+  <p><b>Note names.</b> Genvolve calls MIDI note 60 C4, as the handheld does. Ableton calls the same note C3.</p>
+  <p><b>Timing.</b> If notes land a little late, set <i>MIDI Clock Sync Delay</i> for Bus 2 in Ableton's MIDI settings to a few ms negative. Keep this tab open while it plays (it may be in the background).</p>
+
+  <h2>PLAYING IT</h2>
+  <ul>
+    <li><b>Grid:</b> click a step to switch it on or off. Shift-click (or right-click) just selects it, to edit it under STEP. Scroll the mouse wheel over a note to move it up or down (Shift: an octave). A drum track's row shows where any lane hits: select the track and its eight lanes open below.</li>
+    <li><b>Track buttons:</b> <b>M</b> mute, <b>S</b> solo, <b>L</b> lock (roll and evolve leave it alone), <b>&#10227;</b> roll a new pattern from its generator. Click the track name to select it.</li>
+    <li><b>Settings</b> below the grid are for the whole song, the selected track (TRACK, GENERATE, EVOLVE) and the selected step. Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>
+    <li><b>Keys:</b> Space play/stop (Genvolve clock), arrow keys move the selected step, Enter switches it, R rolls the track, 1-8 pick a track, Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z redo.</li>
+    <li>Everything is kept in this browser and comes back next time. SAVE FILE writes a <i>.pat</i> the handheld can load as <i>seq4h.pat</i>, and OPEN FILE reads one from it.</li>
+  </ul>
+</section>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

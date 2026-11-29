@@ -3,7 +3,7 @@ name: Publish browser app
 on:
   push:
     branches: [main]
-    paths: ['browser/**', '.github/workflows/pages.yml']
+    paths: ['browser/**', 'sequencer/src/**', 'sequencer/web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -31,6 +31,14 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run build
+      # Genvolve for the browser, published at <pages url>/genvolve/
+      - name: Build Genvolve (browser)
+        working-directory: sequencer
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 wasi-libc libclang-rt-18-dev-wasm32
+          CC=clang-18 sh web/build.sh
+          node web/tests/test_web.mjs
+          cp -r web/dist ../browser/dist/genvolve
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

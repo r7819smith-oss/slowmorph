@@ -1,0 +1,190 @@
+// Tests the browser build without a browser: genvolve.wasm through core.js,
+// and clock.js fed fake Ableton clock. Run: node web/tests/test_web.mjs
+// (after sh web/build.sh).
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { loadCore, P, PARAMS, KIND, TRACKS } from '../core.js';
+import { Clock } from '../clock.js';
+
+const wasm = readFileSync(fileURLToPath(new URL('../dist/genvolve.wasm', import.meta.url)));
+let fails = 0, passes = 0;
+const ok = (cond, what) => { if (cond) passes++; else { fails++; console.log('FAIL', what); } };
+
+async function fresh() {
+  const core = await loadCore(wasm);
+  const sent = [];
+  const clock = new Clock(core, (m, t) => sent.push({ m, t }));
+  return { core, clock, sent };
+}
+const noteOns = (sent) => sent.filter((e) => (e.m[0] & 0xF0) === 0x90 && e.m[2] > 0);
+const MS_CLOCK = 60000 / (120 * 24);
+
+// 1. first run: the handheld's ambient set
+{
+  const { core } = await fresh();
+  let on = 0;
+  for (let t = 0; t < 4; t++) for (let i = 0; i < core.x.gv_len(t); i++) on += core.x.gv_step_on(t, i);
+  ok(on > 4, `ambient set has notes (${on})`);
+  ok(core.styles().includes('AMBIENT'), 'styles listed');
+  ok(core.x.gv_drum_map() === 1, 'drum map starts as GM');
+}
+
+// 2. Ableton is the clock: Start, 8 bars of clock, Stop
+{
+  const { core, clock, sent } = await fresh();
+  ok(clock.mode === 'ableton', 'Ableton is the default clock');
+  let t = 1000;
+  clock.pump(t);
+  sent.length = 0;
+  clock.midiIn([0xFA], t);
+  const clocks = 24 * 4 * 8;
+  for (let k = 0; k < clocks; k++) { clock.midiIn([0xF8], t); t += MS_CLOCK; clock.pump(t - 1); }
+  ok(core.playing(), 'playing after Start + clock');
+  ok(core.tickPos() === clocks * 4, `4 engine ticks a clock (${core.tickPos()})`);
+  ok(!sent.some((e) => e.m[0] >= 0xF8 || e.m[0] === 0xFA), 'sends no clock or Start back to Ableton');
+  const ons = noteOns(sent);
+  const chans = new Set(ons.map((e) => e.m[0] & 15));
+  ok(ons.length > 10, `notes played (${ons.length})`);
+  ok([...chans].every((c) => c < TRACKS), `channels are 1-8 (${[...chans].map((c) => c + 1)})`);
+  ok(Math.abs(Math.round(clock.extBpm) - 120) <= 1, `tempo read from clock (${clock.extBpm.toFixed(1)})`);
+  ok(core.bpm() === 120, 'engine tempo follows');
+  // every note starts on a clock or between clocks, never in the past of Start
+  ok(ons.every((e) => e.t >= 1000), 'no note before Start');
+  sent.length = 0;
+  clock.midiIn([0xFC], t);
+  ok(!core.playing(), 'Stop stops');
+  ok(sent.some((e) => (e.m[0] & 0xF0) === 0xB0 && e.m[1] === 123), 'Stop sends all notes off');
+  sent.length = 0;
+  for (let k = 0; k < 96; k++) { t += MS_CLOCK; clock.midiIn([0xF8], t); clock.pump(t); }
+  ok(noteOns(sent).length === 0, 'no notes while Ableton is stopped');
+}
+
+// 3. note timing: a step on step 1 plays at the Start clock, step 5 one beat later
+{
+  const { core, clock, sent } = await fresh();
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (core.x.gv_step_on(t, i)) core.x.gv_toggle(t, i);
+  core.x.gv_toggle(0, 0);
+  core.x.gv_toggle(0, 4);
+  let t = 5000;
+  clock.midiIn([0xFA], t);
+  for (let k = 0; k < 48; k++) { clock.midiIn([0xF8], t); t += MS_CLOCK; }
+  const ons = noteOns(sent).filter((e) => (e.m[0] & 15) === 0);
+  ok(ons.length === 2, `two notes on T1 (${ons.length})`);
+  ok(ons[0] && Math.abs(ons[0].t - 5000) < 0.01, `step 1 on the first clock (${ons[0] && ons[0].t})`);
+  ok(ons[1] && Math.abs(ons[1].t - (5000 + 24 * MS_CLOCK)) < 0.01, `step 5 one beat later (${ons[1] && ons[1].t})`);
+}
+
+// 4. Song Position Pointer + Continue
+{
+  const { core, clock } = await fresh();
+  clock.midiIn([0xF2, 16, 0], 0);
+  clock.midiIn([0xFB], 0);
+  ok(core.playing() && core.tickPos() === 16 * 24, `Continue from bar 2 (${core.tickPos()})`);
+}
+
+// 5. clock lost while playing: stop so nothing hangs
+{
+  const { core, clock, sent } = await fresh();
+  clock.midiIn([0xFA], 0);
+  for (let k = 0; k < 30; k++) clock.midiIn([0xF8], k * MS_CLOCK);
+  clock.pump(3000);
+  ok(!core.playing(), 'stops when Ableton clock disappears');
+  ok(sent.some((e) => (e.m[0] & 0xF0) === 0xB0 && e.m[1] === 123), 'and sends notes off');
+}
+
+// 6. Genvolve is the clock, sending clock to Ableton
+{
+  const { core, clock, sent } = await fresh();
+  clock.setMode('internal');
+  core.setBpm(120);
+  let now = 0;
+  clock.togglePlay(now);
+  ok(sent.some((e) => e.m[0] === 0xFA), 'internal: sends Start');
+  for (; now < 4000; now += 5) clock.pump(now);   // 4 s = 8 beats at 120
+  const f8 = sent.filter((e) => e.m[0] === 0xF8);
+  ok(Math.abs(f8.length - 8 * 24) <= 2 + 24 * 40 / 500, `internal: 24 clocks a beat (${f8.length})`);
+  ok(f8.every((e, k) => k === 0 || Math.abs(e.t - f8[k - 1].t - MS_CLOCK) < 0.01), 'internal: clock evenly spaced');
+  ok(noteOns(sent).length > 3, 'internal: notes played');
+  clock.togglePlay(now);
+  ok(!core.playing() && sent.some((e) => e.m[0] === 0xFC), 'internal: Stop sent');
+  clock.setSendClock(false);
+  sent.length = 0;
+  for (let k = 0; k < 100; k++) clock.pump(now += 5);
+  ok(!sent.some((e) => e.m[0] === 0xF8), 'internal without SEND CLOCK: no clock');
+  // ignores incoming clock in this mode
+  clock.midiIn([0xFA], now);
+  ok(!core.playing(), 'internal: ignores Ableton Start');
+}
+
+// 7. pattern file round trip, and the handheld's format
+{
+  const { core } = await fresh();
+  const text = core.save();
+  ok(text.startsWith('seq4h 1\n'), 'saves seq4h.pat format');
+  const b = await fresh();
+  ok(b.core.load(text), 'loads it back');
+  ok(b.core.save() === text, 'round trip is exact');
+  ok(!b.core.load('not a pattern'), 'refuses other files');
+  const pat = readFileSync(fileURLToPath(new URL('../../tests/fixtures/', import.meta.url)) + 'drums.pat', 'utf8').toString();
+  ok(b.core.load(pat), 'loads an old handheld file');
+}
+
+// 8. settings, buttons and undo
+{
+  const { core } = await fresh();
+  ok(core.x.gv_param_count() === PARAMS.length, `core.js knows every setting (${PARAMS.length} of ${core.x.gv_param_count()})`);
+  for (let id = 0; id < PARAMS.length; id++) {
+    const p = core.param(id);
+    if (p.shown) ok(p.label.length > 0 && p.min <= p.max && p.value >= p.min && p.value <= p.max, `${PARAMS[id]} named and in range (${p.label} ${p.value} ${p.min}..${p.max})`);
+    if (p.kind === KIND.CHOICE) for (let v = p.min; v <= p.max; v++) if (!core.text(id, v)) ok(false, `${PARAMS[id]} option ${v} has a name`);
+  }
+  core.set(P.BPM, 97);
+  ok(core.bpm() === 97, 'tempo set by number');
+  core.set(P.BPM, 999);
+  ok(core.bpm() === 300, 'tempo clamped');
+  core.x.gv_select(5, 0, 0);   // T6: empty
+  core.set(P.LENGTH, 12);
+  ok(core.x.gv_len(5) === 12, 'length typed in');
+  core.set(P.CHANNEL, 10);
+  ok(core.x.gv_channel(5) === 9, 'channel 10');
+  core.set(P.GEN, 2);
+  ok(core.text(P.GEN, core.param(P.GEN).value) === 'WALK', `generator picked from the menu (${core.text(P.GEN, 2)})`);
+  core.x.gv_edit_begin();
+  core.x.gv_roll(5);
+  core.x.gv_edit_end(0, 10);
+  let hits = 0;
+  for (let i = 0; i < 32; i++) hits += core.x.gv_step_on(5, i);
+  ok(hits > 0, `roll writes notes (${hits})`);
+  core.x.gv_undo();
+  hits = 0;
+  for (let i = 0; i < 32; i++) hits += core.x.gv_step_on(5, i);
+  ok(hits === 0, 'undo takes the roll back');
+  core.x.gv_select(5, 3, 0);
+  core.set(P.NOTE, 64);
+  ok(core.x.gv_step_on(5, 3) && core.x.gv_step_note(5, 3) === 64, 'note typed in switches the step on');
+  core.set(P.RATCHET, 3);
+  ok(core.param(P.RATCHET).value === 3 && core.text(P.RATCHET, 3) === 'x3', 'ratchet x3');
+  core.set(P.EVERY, 3);
+  ok(core.text(P.EVERY, core.param(P.EVERY).value) === 'EVERY 4 BARS', 'evolve every 4 bars');
+  core.set(P.EVO0 + 2, 1);
+  ok(core.param(P.EVO0 + 2).value === 1, 'evolve velocity ticked');
+  core.x.gv_slot_save(2);
+  ok(core.x.gv_slot_used(2), 'slot saved');
+  // drum track
+  core.x.gv_select(3, 0, 0);
+  core.set(P.TYPE, 1);
+  ok(core.x.gv_type(3) === 1 && core.param(P.DVEL).shown && !core.param(P.NOTE).shown, 'drum track shows lane settings');
+  core.set(P.DLANE, 2);
+  core.set(P.DVEL, 90);
+  ok(core.x.gv_drum_vel(3, 2, 0) === 90, 'drum hit added by velocity');
+  core.set(P.DVEL, 0);
+  ok(core.x.gv_drum_vel(3, 2, 0) === 0, 'velocity 0 removes it');
+  core.set(P.EHITS, 5);
+  let eh = 0;
+  for (let i = 0; i < core.x.gv_len(3); i++) eh += core.x.gv_drum_vel(3, 2, i) ? 1 : 0;
+  ok(eh === 5, `euclid lane with 5 hits (${eh})`);
+}
+
+console.log(`${passes} passed, ${fails} failed`);
+process.exit(fails ? 1 : 0);

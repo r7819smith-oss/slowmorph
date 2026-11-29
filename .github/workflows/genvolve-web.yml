@@ -1,0 +1,38 @@
+# Genvolve in the browser (sequencer/web): builds the C core to WebAssembly,
+# runs the clock and settings tests in Node, then the page in headless
+# Chromium with a fake Web MIDI. The page itself is published by pages.yml.
+name: Genvolve browser build
+
+on:
+  push:
+    paths: ['sequencer/src/**', 'sequencer/web/**', '.github/workflows/genvolve-web.yml']
+  pull_request:
+    paths: ['sequencer/src/**', 'sequencer/web/**', '.github/workflows/genvolve-web.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  web:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: sequencer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install clang for WebAssembly
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-18 lld-18 wasi-libc libclang-rt-18-dev-wasm32
+      - name: Build
+        run: CC=clang-18 sh web/build.sh
+      - name: Core and clock tests
+        run: node web/tests/test_web.mjs
+      - name: Page test in Chromium
+        run: |
+          npm install --no-save --prefix /tmp/pw playwright@1.49.1
+          npx --prefix /tmp/pw playwright install --with-deps chromium
+          NODE_PATH=/tmp/pw/node_modules node web/tests/browser_test.cjs

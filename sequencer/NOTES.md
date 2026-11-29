@@ -2026,6 +2026,81 @@ and probability per step, and one MIDI note per lane.
 Each step is useful on its own, and 1 and 2 also improve the piano roll and
 drum grid when they arrive.
 
+## Genvolve in the browser, for Ableton (built 2026-11-29, not tested with Ableton yet)
+
+Roy asked (2026-11-29) for a browser version that plays MIDI into Ableton on
+his Mac. **Ableton is the clock by default; GENVOLVE IS THE CLOCK is the
+other choice** (Roy: "Ableton is the clock or it should be a choice").
+**Controls are mouse and keyboard, not the handheld's** (Roy, 2026-11-29: menus,
+number boxes, faders), so the page has its own layout.
+
+- **Where:** `web/`. The handheld's C core (`engine.c gen.c drum.c mod.c
+  live.c history.c`) is compiled unchanged to WebAssembly with clang +
+  wasi-libc (`web/build.sh`), plus `web/genvolve_web.c` (the glue: `gv_*`
+  functions, the settings table `P_*`, slots, undo, the pattern file).
+  `core.js` loads it, `clock.js` keeps time, `app.js` is the page.
+  Generators, evolve, harmony, drums, ratchets, conditions, slots and chains
+  all behave exactly as on the handheld.
+- **Page:** published by `.github/workflows/pages.yml` at
+  `https://r7819smith-oss.github.io/slowmorph/genvolve/` (next to SlowMorph).
+  Chrome or Edge only (Safari and Firefox on the Mac have no Web MIDI). The
+  tab must stay open; it may be in the background (timing runs in a worker).
+- **MIDI:** notes out on IAC Driver Bus 1 (T1-T8 on channels 1-8), Ableton's
+  clock in on IAC Driver Bus 2. Both are picked automatically by name.
+- **Ableton is the clock:** each 0xF8 runs 4 engine ticks (24 vs 96 PPQN),
+  spread over the gap to the next clock with Web MIDI timestamps. Start (FA)
+  starts from step 1, Song Position (F2) + Continue (FB) start mid-song,
+  Stop (FC) stops with all notes off. No clock or Start/Stop goes back to
+  Ableton. If the clock stops for 1 s while playing, Genvolve stops (no hung
+  notes). Tempo is read from the clock and shown.
+- **Genvolve is the clock:** its own tempo (TEMPO fader), notes worked out
+  40 ms ahead; SEND CLOCK sends clock + Start/Stop on the MIDI OUT port so
+  Ableton can follow (Sync on for In: IAC Bus 1, EXT on).
+- **Drum map:** starts as GM (matches an Ableton Drum Rack: kick 36 = C1 in
+  Ableton). DRUM MAP menu switches to FELUCCA or BLACKBOX.
+- **Saving:** autosaved in the browser (localStorage) every 2 s after a
+  change. SAVE FILE / OPEN FILE use the handheld's `seq4h.pat` format, so a
+  pattern moves between the two (rename the download to `seq4h.pat`).
+- **Not in the browser yet:** M > MODULATION (LFO CCs), LIVE/ARRANGE pages,
+  song files, DRUM MAP note editing, per-step chord notes beyond the CHORD
+  menu, slot names. Say if any is wanted.
+- **Tests:** `node web/tests/test_web.mjs` (core + clock with fake Ableton
+  clock: timing of step 1 and step 5, SPP/Continue, lost clock, internal
+  clock spacing, settings ranges, file round trip, drum lanes) and
+  `node web/tests/browser_test.cjs` (the page in headless Chromium with
+  fake IAC ports). CI: `.github/workflows/genvolve-web.yml`.
+
+### Mac setup (once)
+
+1. **Audio MIDI Setup** (Applications > Utilities) > Window > Show MIDI
+   Studio > double-click **IAC Driver** > tick **Device is online**. Bus 1
+   is there; click **+** to add **Bus 2**. Apply.
+2. **Ableton > Settings > Link, Tempo & MIDI > MIDI Ports:**
+   *In: IAC Driver (Bus 1)* **Track** on; *Out: IAC Driver (Bus 2)* **Sync**
+   on. Leave *Out: Bus 1* Sync off.
+3. **Ableton tracks:** a MIDI track per Genvolve track, *MIDI From* =
+   IAC Driver (Bus 1), channel Ch. 1 ... Ch. 8, Monitor **In**.
+4. Open the page in **Chrome**, allow MIDI. MIDI OUT = IAC Driver Bus 1,
+   CLOCK IN = IAC Driver Bus 2 (picked by themselves).
+5. Press **Play in Ableton**.
+
+One bus only also works: Bus 1 for both, and Sync on for *Out: Bus 1*.
+If notes are late, set a small negative *MIDI Clock Sync Delay* for Bus 2.
+
+### Browser test checklist (Roy, on the Mac)
+
+W1. Page opens in Chrome, asks for MIDI, shows IAC Driver Bus 1 / Bus 2.
+W2. Play in Ableton: the header says FOLLOWING ABLETON, the tempo matches
+    Ableton's, playheads run, Ableton's tracks 1-4 play the ambient set.
+W3. Change Ableton's tempo while playing: Genvolve follows.
+W4. Stop in Ableton: Genvolve stops, no hanging notes. Start from the middle
+    of the arrangement: Genvolve starts at the same bar.
+W5. Click steps, drag faders, pick menus, ROLL, undo (Cmd+Z): all work.
+W6. A DRUMS track with a Drum Rack: hits on the right pads.
+W7. GENVOLVE IS THE CLOCK + SEND CLOCK with Ableton on EXT: Ableton follows.
+W8. Reload the page: the pattern is still there. SAVE FILE, copy to the
+    handheld as seq4h.pat: it loads there.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
@@ -2166,6 +2241,7 @@ Esc = quit. `./seq4h --dump-input` prints the whole map.
 - `src/player.c`: timing thread and lock
 - `src/midi_alsa.c`, `midi_null.c`: MIDI output backends, and MIDI input (raw MIDI of the output's card, or a sequencer port) for M > MODULATION
 - `src/ui.c`: SDL2 interface and built-in 5x7 font
+- `web/`: Genvolve in the browser for Ableton (WebAssembly core, Web MIDI, page); see *Genvolve in the browser*
 - `src/midi_capture.c`: capture-to-file and tee MIDI backends
 - `tools/render.c`: offline renderer (`seq4h-render`)
 - `tools/midicheck.py`, `tools/shotcheck.py`: capture and screenshot checks
