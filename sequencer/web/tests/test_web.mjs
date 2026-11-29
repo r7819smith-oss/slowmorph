@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { loadCore, P, PARAMS, KIND, TRACKS } from '../core.js';
 import { Clock } from '../clock.js';
-import { renderBars, renderTracks, writeMidi, writeZip, channelNames } from '../midifile.js';
+import { renderBars, renderTracks, renderSong, renderScene, storedScenes, writeMidi, writeZip, channelNames } from '../midifile.js';
 import { writeFileSync, mkdtempSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -502,6 +502,33 @@ const MS_CLOCK = 60000 / (120 * 24);
   let listing = '';
   try { listing = execFileSync('python3', ['-c', 'import zipfile,sys; z=zipfile.ZipFile(sys.argv[1]); print(z.testzip(), [(i.filename, i.file_size) for i in z.infolist()])', join(dir, 'a.zip')]).toString(); } catch (e) { listing = String(e); }
   ok(/^None /.test(listing) && listing.includes("'T1 test.mid'") && listing.includes("'T3 test.mid'"), `zip opens with 3 files, CRCs good (${listing.trim().slice(0, 80)})`);
+}
+
+// export the whole song (ARRANGE) and each scene as clips
+{
+  const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;
+  core.load('seq4h 1\nbpm 120\n');
+  for (let t = 0; t < TRACKS; t++) for (let i = 0; i < 32; i++) if (x.gv_step_on(t, i)) x.gv_toggle(t, i);
+  for (let i = 0; i < 32; i++) x.gv_toggle(0, i);            // scene 1: T1 every 16th
+  x.gv_scene_store(0);
+  for (let i = 0; i < 32; i += 2) x.gv_toggle(0, i);         // scene 2: every other 16th
+  x.gv_scene_store(1);
+  ok(storedScenes(core).join() === '0,1', 'two scenes stored');
+  const ons = (list) => (list || []).filter((e) => (e.m[0] & 0xF0) === 0x90 && e.m[2]);
+  const s1 = renderScene(core, spare, 0, 2, [0]), s2 = renderScene(core, spare, 1, 2, [0]);
+  ok(ons(s1.byTrack.get(0)).length === 32 && ons(s2.byTrack.get(0)).length === 16, `each scene renders as its own clip (${ons(s1.byTrack.get(0)).length}, ${ons(s2.byTrack.get(0)).length})`);
+  x.gv_arr_insert(0); x.gv_arr_set(0, 0, 0); x.gv_arr_set(0, 1, 1);
+  x.gv_arr_insert(1); x.gv_arr_set(1, 0, 1); x.gv_arr_set(1, 1, 2);
+  x.gv_arr_set_end(0);
+  const song = renderSong(core, spare, [0]);
+  const notes = ons(song.byTrack.get(0));
+  ok(song.bars === 3 && song.end === 3 * 384, `song is the arrangement's 3 bars (${song.bars})`);
+  const bar1 = notes.filter((e) => e.t < 384).length, later = notes.filter((e) => e.t >= 384).length;
+  ok(bar1 === 16 && later === 16, `section 1 then section 2 (${bar1} + ${later} notes)`);
+  ok(!x.gv_arr_on() && x.gv_scene_now() === 1, 'the playing core is unchanged (arrangement still off)');
+  x.gv_arr_set_end(1);
+  const stop = renderSong(core, spare, [0]);
+  ok(stop.end === 3 * 384 && ons(stop.byTrack.get(0)).length === 32, 'a song set to STOP renders the same 3 bars');
 }
 
 console.log(`${passes} passed, ${fails} failed`);

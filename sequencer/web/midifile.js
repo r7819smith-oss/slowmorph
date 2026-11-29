@@ -71,11 +71,13 @@ export function renderBars(core, spare, bars) {
 // The same, by Genvolve track: Map(t -> [{ t, m }]) for the tracks in `want`
 // (an array of track numbers). On the spare copy every track plays on its own
 // channel for the render, so two tracks that share a channel still come out
-// apart; each message gets its track's real channel back.
-export function renderTracks(core, spare, bars, want) {
+// apart; each message gets its track's real channel back. `prep(spare)`, if
+// given, changes the copy first (a scene recalled, the arrangement on or off).
+export function renderTracks(core, spare, bars, want, prep) {
   spare.stop();
   spare.drain();
   spare.load(core.save());
+  if (prep) prep(spare);
   const real = [];
   for (let t = 0; t < TRACKS; t++) {
     real[t] = core.x.gv_channel(t);
@@ -92,6 +94,20 @@ export function renderTracks(core, spare, bars, want) {
     out.set(t, list);
   }
   return { byTrack: out, end };
+}
+
+// The whole arrangement, section 1 to its end, however it is set to end.
+export const SONG_MAX_BARS = 512;
+export function songBars(core) { return Math.min(SONG_MAX_BARS, core.x.gv_arr_total()); }
+export function renderSong(core, spare, want) {
+  const bars = songBars(core);
+  const r = renderTracks(core, spare, Math.max(1, bars), want, (s) => { s.x.gv_arr_set_on(1); });
+  return { ...r, bars };
+}
+// One stored scene (slot k of every track), arrangement off: a Session clip.
+export function storedScenes(core) { return [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => core.x.gv_scene_tracks(k)); }
+export function renderScene(core, spare, k, bars, want) {
+  return renderTracks(core, spare, bars, want, (s) => { s.x.gv_arr_set_on(0); s.x.gv_scene_queue(k); });
 }
 
 // Track names, e.g. "T2 BASS/FUNK EUCLID".

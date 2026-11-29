@@ -67,7 +67,8 @@
       <label data-help="What happens after the last section.">AT THE END <select id="arrend"><option value="0">LOOP</option><option value="1">STOP</option></select></label>
       <span id="arrstate" class="lvstate"></span></div>
     <div id="arrlist" class="arrlist"></div>
-    <p class="xrow"><button id="arradd" class="go" data-help="Add a section at the end (the next scene, as long as the last section).">+ ADD SECTION</button></p>
+    <p class="xrow"><button id="arradd" class="go" data-help="Add a section at the end (the next scene, as long as the last section).">+ ADD SECTION</button>
+      <button id="arrexport" data-help="Export the whole arrangement as MIDI (one long clip per track, from section 1 to the end) for Ableton's Arrangement view.">EXPORT SONG</button></p>
   </section>
   </section>
   <div id="cardsbar" class="cardsbar" data-help="Drag this bar up or down to share the room between the piano roll and the cards. Double-click it for the usual split. The triangle hides the cards (key C)."><button class="fold" data-fold="cards" data-help="Hide or show the cards (SONG, TRACK, GENERATE, EVOLVE, STEP, MOD; key C), to give the piano roll more room.">&#9662;</button> SONG &middot; TRACK &middot; GENERATE &middot; EVOLVE &middot; STEP &middot; MOD</div>
@@ -78,6 +79,8 @@
   <button id="xclose" class="close" data-help="Close this panel.">CLOSE</button>
   <h2>EXPORT MIDI FOR ABLETON</h2>
   <p id="xinfo"></p>
+  <p class="xrow"><label data-help="PATTERN: BARS bars of what plays now, from bar 1. WHOLE SONG: the arrangement (ARRANGE tab) from section 1 to its end, as one long clip per track for Ableton's Arrangement view. EACH SCENE: BARS bars of every stored scene, a clip per track per scene, for Ableton's Session view (scene 1 in the first row of clip slots, and so on).">WHAT <select id="xwhat">
+      <option value="pattern">PATTERN</option><option value="song">WHOLE SONG (ARRANGE)</option><option value="scenes">EACH SCENE AS CLIPS</option></select></label></p>
   <p class="xrow"><label data-help="How many bars to write, from bar 1. The file is exactly this long.">BARS <input type="number" id="xbars" min="1" max="256" value="4"></label>
     <button id="xcycle" data-help="Set BARS to the length of the whole pattern.">WHOLE LOOP</button>
     <button id="xrealign" data-help="Make the pattern loop every BARS bars (1, 2, 4, 8, 16, 32 or 64): every track jumps back to its step 1 on that bar line. This is REALIGN ALL TRACKS on the SONG card. UNDO takes it back.">LOOP EVERY BARS</button>
@@ -126,7 +129,7 @@
     <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
     <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
     <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
-    <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. The panel has the steps.</li>
+    <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. WHAT: WHOLE SONG writes the arrangement as one long clip per track (or EXPORT SONG on the ARRANGE tab); EACH SCENE AS CLIPS writes a clip per track per stored scene for Session view. The panel has the steps.</li>
     <li><b>Info box:</b> hover over anything and the box at the bottom of the page says what it does.</li>
     <li><b>Track buttons:</b> <b>M</b> mute, <b>S</b> solo, <b>L</b> lock (roll and evolve leave it alone), <b>&#10227;</b> roll a new pattern from its generator. Click the track name to select it.</li>
     <li><b>Settings</b> below the grid are for the whole song, the selected track (TRACK, GENERATE, EVOLVE) and the selected step. Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>
