@@ -19,6 +19,15 @@ $CC --target=wasm32-wasi ${SYSROOT:+--sysroot=$SYSROOT} -O2 -std=gnu11 -Wall -We
 # Version stamp in the header: commit time (London) and short hash.
 BUILD=$(TZ=Europe/London git log -1 --format='%cd %h' --date=format-local:'%d %b %Y %H:%M' 2>/dev/null || true)
 [ -n "$BUILD" ] || BUILD=LOCAL
-sed "s/__BUILD__/$BUILD/" web/index.html > web/dist/index.html
-cp web/app.js web/core.js web/midifile.js web/clock.js web/tick-worker.js web/style.css web/dist/
+# Every file is fetched as name?v=<commit>, so after an update the browser
+# cannot mix a new page with an old cached app.js or genvolve.wasm.
+V=$(git log -1 --format=%h 2>/dev/null || date +%s)
+sed -e "s/__BUILD__/$BUILD/" -e "s/href=\"style.css\"/href=\"style.css?v=$V\"/" -e "s/src=\"app.js\"/src=\"app.js?v=$V\"/" \
+    web/index.html > web/dist/index.html
+for f in app.js core.js midifile.js clock.js; do
+    sed -e "s#from '\./\([a-z]*\.js\)'#from './\1?v=$V'#" -e "s#'genvolve\.wasm'#'genvolve.wasm?v=$V'#" \
+        -e "s#'tick-worker\.js'#'tick-worker.js?v=$V'#" web/$f > web/dist/$f
+done
+cp web/tick-worker.js web/style.css web/dist/
+grep -q "app.js?v=$V" web/dist/index.html && grep -q "core.js?v=$V" web/dist/app.js || { echo "build.sh: version stamping failed" >&2; exit 1; }
 echo "built web/dist ($(wc -c < web/dist/genvolve.wasm) byte wasm)"

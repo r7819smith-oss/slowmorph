@@ -2249,6 +2249,36 @@ little late. test_web 3b simulates a busy page (clocks seen 0-15 ms late, the
 odd 30 ms stall): the old code sent 64 of 64 notes late, the new one none,
 all within 1.5 ms of the grid.
 
+Start-up safety (PR 56, after Roy saw Chrome crash on opening the page from
+a bookmark; not reproduced in headless Chrome with old saved patterns,
+broken ones, long playback or port changes):
+- Every file is fetched as name?v=<commit> (build.sh), so a cached old
+  app.js or genvolve.wasm can never run with a new page.
+- Safe start: the page marks itself "starting" in localStorage and clears
+  it on leaving or after 10 s. If the mark is still there on the next visit,
+  that visit died while starting, so it opens with a fresh pattern and keeps
+  the old one as genvolve.pat.unsafe. Open the page with ?restore to load it
+  again, or ?safe to start fresh on purpose.
+- Errors while drawing, in the clock or in MIDI input no longer stop the
+  page: they show in the message line and are kept in localStorage as
+  genvolve.lastError (read it in Chrome: View > Developer > JavaScript
+  Console, type localStorage['genvolve.lastError']).
+- Unreadable preferences fall back to the defaults (they stopped the page).
+- Port changes (Ableton starting, IAC buses) settle for 150 ms and only
+  refill the menus when the list of ports really changed; the clock input
+  is only rewired when it changes.
+- MIDI time stamps are checked (finite, no more than 1 s ahead).
+- Tests: web/tests/startup_test.cjs opens the page with saved patterns from
+  older builds (tests/saves/) and broken ones; web/tests/soak_test.cjs plays
+  30 s with Ableton clock while clicking round and checks heap, DOM,
+  listeners, frames, MIDI, port-change bursts, Genvolve as the clock, safe
+  start and ?restore. Both run in CI.
+
+W18. Open the page from the bookmark: it opens. If it ever crashes again,
+    reopen it: it should say LAST VISIT STOPPED EARLY and open with a fresh
+    pattern. Then try it with ?restore at the end of the address: if that
+    crashes, the saved pattern is the cause (send genvolve.pat.unsafe).
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

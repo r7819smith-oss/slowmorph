@@ -110,7 +110,7 @@ EXPORT int gv_bar(void) { return S.playing ? (int)(S.tick / (SEQ_PPQN * 4)) + 1 
  * rests, shuffle and evolution can still make one pass differ from the next:
  * gv_cycle_varies says so. */
 static uint64_t gcd64(uint64_t a, uint64_t b) { while (b) { uint64_t r = a % b; a = b; b = r; } return a; }
-static uint64_t lcm64(uint64_t a, uint64_t b) { return a / gcd64(a, b) * b; }
+static uint64_t lcm64(uint64_t a, uint64_t b) { return a && b ? a / gcd64(a, b) * b : (a ? a : b); }   /* never divides by 0 */
 static int track_used(int t) {
     const SeqTrack *tr = &S.track[t];
     if (tr->mute) return 0;

@@ -6,8 +6,21 @@ import { renderTracks, writeMidi, writeZip, trackName } from './midifile.js';
 import { Clock } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs';
-const prefs = Object.assign({ mode: 'ableton', sendClock: true, out: '', in: '' }, JSON.parse(localStorage.getItem(PREF_KEY) || '{}'));
+const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
+function readPrefs() {
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '' };
+  try {
+    const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+    if (v && typeof v === 'object') {
+      if (v.mode === 'internal' || v.mode === 'ableton') p.mode = v.mode;
+      if (typeof v.sendClock === 'boolean') p.sendClock = v.sendClock;
+      if (typeof v.out === 'string') p.out = v.out;
+      if (typeof v.in === 'string') p.in = v.in;
+    }
+  } catch (e) { /* unreadable: the defaults */ }
+  return p;
+}
+const prefs = readPrefs();
 const savePrefs = () => localStorage.setItem(PREF_KEY, JSON.stringify(prefs));
 
 let core, clock, midi = null, out = null, inp = null;
@@ -15,9 +28,30 @@ let msgUntil = 0;
 
 function say(text) { if (text) { $('msg').textContent = text; msgUntil = performance.now() + 3000; } }
 
+// Every note goes out through here. The time stamp is checked so a bad
+// value can never park a message in Chrome's MIDI queue far in the future.
 function send(bytes, t) {
   if (!out) return;
+  const now = performance.now();
+  if (!Number.isFinite(t) || t < now) t = now;
+  else if (t > now + 1000) t = now + 1000;
   try { out.send(bytes, t); } catch (e) { /* port went away: the next refresh picks another */ }
+}
+
+// An error in drawing or timing must not stop the page: it is shown in the
+// header, kept for the next visit (localStorage genvolve.lastError) and
+// logged once, and the page carries on.
+let lastError = '';
+function guard(where, fn) {
+  try { fn(); } catch (e) {
+    const text = `${where}: ${e && e.message || e}`;
+    if (text !== lastError) {
+      lastError = text;
+      console.error('Genvolve', text, e);
+      try { localStorage.setItem('genvolve.lastError', `${new Date().toISOString()} ${text}`); } catch (_) {}
+      say('ERROR: ' + text.toUpperCase());
+    }
+  }
 }
 
 // Every edit goes through here, so it lands on the undo history and any
@@ -51,14 +85,25 @@ function fillPorts() {
 }
 
 function useOut(port) {
-  if (out && out !== port) { core.panic(); clock.flush(performance.now()); }
+  if (out === port) return;
+  if (out) { core.panic(); clock.flush(performance.now()); }
   out = port;
 }
 
+// Only rewire when the port really changes: opening a port makes Chrome send
+// a statechange of its own, and rewiring on that again would go round and
+// round.
+const onClockIn = (e) => guard('clock in', () => clock.midiIn(e.data, e.timeStamp));
 function useIn(port) {
+  if (inp === port) return;
   if (inp) inp.onmidimessage = null;
   inp = port;
-  if (inp) inp.onmidimessage = (e) => clock.midiIn(e.data, e.timeStamp);
+  if (inp) inp.onmidimessage = onClockIn;
+}
+
+function portList() {
+  const ids = (m) => [...m.values()].filter((p) => p.state !== 'disconnected').map((p) => p.id + '=' + p.name).join(',');
+  return ids(midi.outputs) + '|' + ids(midi.inputs);
 }
 
 async function startMidi() {
@@ -77,7 +122,16 @@ async function startMidi() {
     return;
   }
   fillPorts();
-  midi.onstatechange = () => fillPorts();
+  // Ports come and go in bursts (Ableton opening, a cable going in): settle
+  // first, and only refill the menus when the list of ports changed.
+  let settle = 0, known = portList();
+  midi.onstatechange = () => {
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      const now = portList();
+      if (now !== known) { known = now; fillPorts(); }
+    }, 150);
+  };
 }
 
 // ---------------------------------------------------------------- grid
@@ -760,7 +814,18 @@ function confirmTwice(id, text) {
 async function main() {
   core = await loadCore('genvolve.wasm');
   spare = await spareCore();
-  const saved = localStorage.getItem(SAVE_KEY);
+  // Safe start: if the last visit died within 10 s of opening, maybe its
+  // saved pattern is to blame, so start fresh this time and keep the old one
+  // as genvolve.pat.unsafe. ?safe in the address does the same on purpose.
+  const died = localStorage.getItem(BOOT_KEY), safe = /[?&]safe\b/.test(location.search);
+  let saved = localStorage.getItem(SAVE_KEY);
+  if ((died || safe) && saved) {
+    localStorage.setItem(SAVE_KEY + '.unsafe', saved);
+    saved = null;
+  }
+  localStorage.setItem(BOOT_KEY, String(Date.now()));
+  setTimeout(() => localStorage.removeItem(BOOT_KEY), 10000);
+  if (/[?&]restore\b/.test(location.search) && localStorage.getItem(SAVE_KEY + '.unsafe')) saved = localStorage.getItem(SAVE_KEY + '.unsafe');
   if (saved && core.load(saved)) lastSaved = saved;
   clock = new Clock(core, send);
   clock.sendClock = prefs.sendClock;
@@ -775,21 +840,22 @@ async function main() {
   if (!localStorage.getItem('genvolve.seenHelp')) { $('help').hidden = false; localStorage.setItem('genvolve.seenHelp', '1'); }
 
   const worker = new Worker('tick-worker.js');
-  worker.onmessage = () => clock.pump(performance.now());
+  worker.onmessage = () => guard('clock', () => clock.pump(performance.now()));
   setInterval(() => { if (dirty) autosave(); }, 2000);
-  addEventListener('pagehide', () => { autosave(); core.panic(); clock.flush(performance.now()); });
+  addEventListener('pagehide', () => { localStorage.removeItem(BOOT_KEY); autosave(); core.panic(); clock.flush(performance.now()); });
 
   const frame = () => {
+    requestAnimationFrame(frame);       // first, so an error below cannot stop the page
     const now = performance.now();
-    drawHeader(now);
-    drawGrid();
-    drawRoll();
-    drawInspector();
+    guard('header', () => drawHeader(now));
+    guard('grid', drawGrid);
+    guard('piano roll', drawRoll);
+    guard('track card', drawInspector);
     if (core.playing()) dirty = true;   // evolve changes the pattern while it plays
-    requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
   window.genvolve = { core, clock };   // for the tests and the console
+  if (died && !safe) say('LAST VISIT STOPPED EARLY: STARTED WITH A FRESH PATTERN (OPEN THE PAGE WITH ?restore TO GET IT BACK)');
 }
 
 main().catch((e) => {

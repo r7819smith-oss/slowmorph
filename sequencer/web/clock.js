@@ -73,7 +73,7 @@ export class Clock {
   }
 
   // ableton: ms per clock as far as Genvolve knows.
-  clockMs() { return this.interval || 60000 / (this.core.bpm() * 24); }
+  clockMs() { return this.interval || 60000 / (Math.max(20, this.core.bpm() || 120) * 24); }
 
   // ableton: when engine tick j (counted from Start) is due.
   tickTime(j) { return this.anchor + (j / TICKS_PER_CLOCK - (this.n - 1)) * this.clockMs(); }
@@ -124,7 +124,7 @@ export class Clock {
     while (this.next < now + LOOKAHEAD && guard++ < 2000) {
       this.core.tick();
       this.flush(this.next);
-      this.next += 60000 / (this.core.bpm() * 96);
+      this.next += 60000 / (Math.max(20, this.core.bpm() || 120) * 96);   // a bad tempo can never spin this loop
     }
   }
 
