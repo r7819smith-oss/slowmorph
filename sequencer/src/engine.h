@@ -234,6 +234,8 @@ typedef struct {
     uint8_t stop_pending; /* Start was pressed: stop at the next bar line */
     uint16_t fill;        /* bit per track: a fill plays while it is set (held X on PERFORM; not saved) */
     uint16_t fill_auto;   /* ...and the ARRANGE section fills, set for a section's last bar */
+    uint16_t drop;        /* bit per track: silent for an ARRANGE DROP (a section's last bar) */
+    uint8_t sweeping;     /* an ARRANGE SWEEP is running (the CC goes back to 127 when it ends) */
     int8_t scene;         /* scene last recalled, -1 = none */
     int8_t scene_q;       /* scene waiting for the switch bar, -1 = none */
     int8_t song_q;        /* song waiting for the switch bar, -1 = none */
@@ -251,8 +253,12 @@ enum { SEQ_RATE_32, SEQ_RATE_16T, SEQ_RATE_16, SEQ_RATE_8T, SEQ_RATE_8, SEQ_RATE
  * belongs to the song: saved with it ("ar" and "as" lines). */
 #define ARR_MAX 16
 enum { ARR_LOOP, ARR_STOP };                           /* what happens after the last section */
-enum { ARR_FILL_OFF, ARR_FILL_DRUMS, ARR_FILL_ALL };   /* fill in a section's last bar */
-typedef struct { uint8_t scene, bars, fill; } ArrSection;
+/* The transition in a section's last bar: a fill (drum tracks or every
+ * track), a DROP (the drum tracks fall silent) or a SWEEP (Arrange.sweep_cc
+ * falls from 127 to 0 on every track's channel, back to 127 on the bar line). */
+enum { ARR_FILL_OFF, ARR_FILL_DRUMS, ARR_FILL_ALL, ARR_FILL_DROP, ARR_FILL_SWEEP };
+/* reps: the section's bars play this many times (0 = once, as older files). */
+typedef struct { uint8_t scene, bars, fill, reps; } ArrSection;
 /* What a scene plays (live.h). custom 0: slot k of every track that has it,
  * the rest keep playing (as before). custom 1: track t plays slot[t] when
  * bit t of `on` is set, and is muted when it is clear. */
@@ -261,6 +267,7 @@ typedef struct {
     uint8_t on, end, n;
     ArrSection sec[ARR_MAX];
     SceneMap scene[SEQ_SLOTS];   /* saved as "sm" lines */
+    uint8_t sweep_cc;            /* SWEEP's CC number, 1-127; 0 = 74 (filter cutoff); saved as "aw" */
     uint8_t pos;        /* section playing (not saved) */
     uint16_t bar;       /* bars of it played so far (not saved) */
 } Arrange;

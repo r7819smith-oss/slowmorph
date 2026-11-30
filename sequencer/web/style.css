@@ -208,7 +208,7 @@ body[data-view=live] .inspector, body[data-view=arrange] .inspector { display: n
 .dens input { width: 100%; accent-color: var(--on); }
 .dens em { font-style: normal; color: var(--on2); text-align: right; font-size: 11px; }
 .arrlist { display: grid; gap: 3px; margin-top: 4px; }
-.arow { display: grid; grid-template-columns: 22px 150px 110px 120px auto auto 1fr; gap: 6px; align-items: center; font-size: 12px; }
+.arow { display: grid; grid-template-columns: 22px 150px 100px 70px 150px auto auto 1fr; gap: 6px; align-items: center; font-size: 12px; }
 .arow.cur .anum { color: var(--play); font-weight: 700; }
 .arow input { width: 48px; background: #0b0c12; border: 1px solid var(--line); border-radius: 4px; color: var(--on2); text-align: right; }
 .arow button { padding: 0 7px; }
@@ -331,3 +331,5 @@ nav { position: relative; }
 .bigtog { font-weight: 700; letter-spacing: 1px; padding: 3px 14px; color: var(--dim); }
 .bigtog.on { background: #1f3a24; border-color: var(--play); color: var(--play); }
 .arrpill { color: var(--play); border-color: #2f6a3a; cursor: pointer; }
+#sweepcc { width: 52px; background: #0b0c12; border: 1px solid var(--line); border-radius: 4px; color: var(--on2); text-align: right; }
+.lvbar .go { color: var(--cur); border-color: #2f5f6a; }

@@ -2,6 +2,7 @@
  * start mark, and saving the settings. */
 #include "../src/engine.h"
 #include "../src/gen.h"
+#include "../src/drum.h"
 #include "../src/live.h"
 #include "../src/song.h"
 
@@ -335,10 +336,10 @@ int main(void) {
         memset(s.track[3].drum.vel, 0, sizeof s.track[3].drum.vel);
         live_scene_store(&s, 1);                 /* scene 2: silence */
         s.arr.on = 1;
-        live_arr_insert(&s, 0, (ArrSection){0, 2, ARR_FILL_DRUMS});
-        live_arr_insert(&s, 1, (ArrSection){1, 1, ARR_FILL_OFF});
-        live_arr_insert(&s, 1, (ArrSection){0, 200, 9});   /* clamped: 64 bars, fill ALL */
-        CHECK(s.arr.n == 3 && s.arr.sec[1].bars == 64 && s.arr.sec[1].fill == ARR_FILL_ALL);
+        live_arr_insert(&s, 0, (ArrSection){0, 2, ARR_FILL_DRUMS, 1});
+        live_arr_insert(&s, 1, (ArrSection){1, 1, ARR_FILL_OFF, 1});
+        live_arr_insert(&s, 1, (ArrSection){0, 200, 9, 1});   /* clamped: 64 bars, fill SWEEP (the last) */
+        CHECK(s.arr.n == 3 && s.arr.sec[1].bars == 64 && s.arr.sec[1].fill == ARR_FILL_SWEEP);
         live_arr_delete(&s, 1);
         CHECK(s.arr.n == 2 && s.arr.sec[1].scene == 1 && live_arr_total(&s) == 3);
         s.arr.end = ARR_STOP;
@@ -366,7 +367,7 @@ int main(void) {
         CHECK(seq_load(&t, f) == 0);
         fclose(f);
         CHECK(t.arr.on && t.arr.end == ARR_LOOP && t.arr.n == 2 && t.arr.sec[0].bars == 2 && t.arr.sec[0].fill == ARR_FILL_DRUMS && t.arr.sec[1].scene == 1);
-        for (int k = 0; k < ARR_MAX + 2; k++) live_arr_insert(&t, 0, (ArrSection){0, 1, 0});
+        for (int k = 0; k < ARR_MAX + 2; k++) live_arr_insert(&t, 0, (ArrSection){0, 1, 0, 1});
         CHECK(t.arr.n == ARR_MAX);
     }
 
@@ -400,6 +401,57 @@ int main(void) {
         /* STORE on a custom scene: each track that plays it, into its own slot */
         live_scene_store(&s, 1);
         CHECK(s.track[0].slot[4].used && !s.track[3].slot[1].used);
+    }
+
+    /* Repeats, DROP, SWEEP, and CAPTURE. */
+    {
+        fresh();
+        s.track[0].type = TRACK_DRUMS;            /* T1 a drum track for the drop */
+        seq_drum_toggle(&s, 0, 0, 0);
+        s.arr.on = 1;
+        live_arr_insert(&s, 0, (ArrSection){0, 1, ARR_FILL_DROP, 2});   /* 1 bar x 2, drums drop in the 2nd */
+        live_arr_insert(&s, 1, (ArrSection){0, 1, ARR_FILL_SWEEP, 1});
+        CHECK(live_arr_total(&s) == 3);
+        seq_start(&s);
+        run(&s, &lg, BAR / 2);
+        CHECK(s.live.drop == 0);                  /* first pass: drums play */
+        run(&s, &lg, BAR);
+        CHECK(s.arr.pos == 0 && s.arr.bar == 1 && (s.live.drop & 1) && !(s.live.drop & 2));
+        int from = lg.n;
+        run(&s, &lg, BAR);                        /* section 2: the sweep */
+        CHECK(s.arr.pos == 1 && s.live.sweeping && s.live.drop == 0);
+        int ccs = 0, last = -1;
+        for (int i = from; i < lg.n; i++)
+            if ((lg.msg[i].m[0] & 0xF0) == 0xB0 && lg.msg[i].m[1] == 74 && (lg.msg[i].m[0] & 15) == s.track[0].channel) { ccs++; last = lg.msg[i].m[2]; }
+        CHECK(ccs >= 6 && last < 127);            /* falling */
+        from = lg.n;
+        run(&s, &lg, BAR);                        /* back to section 1: open again */
+        CHECK(!s.live.sweeping);
+        int back = 0;
+        for (int i = from; i < lg.n; i++) back |= (lg.msg[i].m[0] & 0xF0) == 0xB0 && lg.msg[i].m[1] == 74 && lg.msg[i].m[2] == 127;
+        CHECK(back);
+        seq_stop(&s);
+        FILE *f = tmpfile();
+        s.arr.sweep_cc = 20;
+        seq_save(&s, f); rewind(f);
+        seq_init(&t, NULL, NULL);
+        CHECK(seq_load(&t, f) == 0);
+        fclose(f);
+        CHECK(t.arr.sec[0].reps == 2 && t.arr.sec[0].fill == ARR_FILL_DROP && t.arr.sec[1].reps == 1 && live_sweep_cc(&t) == 20);
+        CHECK(live_load_line(&t, "as 0 1 4 1\n") && t.arr.sec[0].reps == 1 && t.arr.sec[0].bars == 4);   /* an older line */
+
+        /* CAPTURE: mutes and patterns now, into the first free scene */
+        fresh();
+        seq_slot_store(&s, 2, 0);                 /* slot 1 used on T3: scene 1 is not free */
+        seq_track_mute_toggle(&s, 1);             /* T2 muted */
+        SeqStep keep = s.track[0].step[0];
+        int k = live_scene_capture(&s);
+        CHECK(k == 1 && s.arr.scene[1].custom && !live_scene_on(&s, 1, 1) && live_scene_on(&s, 1, 0) && s.track[0].slot[1].used);
+        s.track[0].step[0].on = !keep.on;
+        seq_track_mute_toggle(&s, 1);             /* T2 back on */
+        live_scene_recall(&s, 1);
+        CHECK(s.track[0].step[0].on == keep.on && s.track[1].mute);   /* the jam comes back, T2 muted */
+        CHECK(live_scene_capture(&s) == 2);
     }
 
     puts("live tests passed");

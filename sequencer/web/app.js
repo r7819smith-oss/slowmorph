@@ -687,6 +687,9 @@ function buildArrange() {
   $('arradd').onclick = () => edit(() => core.x.gv_arr_insert(core.x.gv_arr_n()));
   $('arrexport').onclick = exportSong;
   wireSceneTable();
+  $('sweepcc').onchange = () => edit(() => core.x.gv_set_sweep_cc(Number($('sweepcc').value) || 74));
+  $('capture').onclick = () => edit(() => core.x.gv_scene_capture(1));
+  $('lvcapture').onclick = () => edit(() => core.x.gv_scene_capture(1));
   $('arrlist').addEventListener('change', (e) => {
     const r = e.target.closest('[data-i]');
     if (!r) return;
@@ -770,6 +773,7 @@ function drawArrSwitch() {
 
 function drawLaunch() {
   const x = core.x, ae = document.activeElement;
+  if (ae !== $('sweepcc') && $('sweepcc').value !== String(x.gv_sweep_cc())) $('sweepcc').value = String(x.gv_sweep_cc());
   if (ae !== $('slch') && $('slch').value !== String(x.gv_launch_ch())) $('slch').value = String(x.gv_launch_ch());
   if (ae !== $('slbase') && $('slbase').value !== String(x.gv_launch_base())) $('slbase').value = String(x.gv_launch_base());
   const slc = x.gv_launch_ch();
@@ -782,18 +786,19 @@ function drawArrange() {
   const x = core.x, n = x.gv_arr_n();
   if ($('arrend').value !== String(x.gv_arr_end())) $('arrend').value = String(x.gv_arr_end());
   const fields = [];
-  for (let i = 0; i < n; i++) fields.push(`${x.gv_arr_get(i, 0)}.${x.gv_arr_get(i, 1)}.${x.gv_arr_get(i, 2)}`);
+  for (let i = 0; i < n; i++) fields.push(`${x.gv_arr_get(i, 0)}.${x.gv_arr_get(i, 1)}.${x.gv_arr_get(i, 2)}.${x.gv_arr_get(i, 3)}`);
   const sig = fields.join(',') + '|' + [0, 1, 2, 3, 4, 5, 6, 7].map((k) => x.gv_scene_tracks(k)).join('');
   const list = $('arrlist');
   const ae = document.activeElement, editing = list.contains(ae) && (ae.tagName === 'INPUT' || ae.tagName === 'SELECT');
   if (sig !== arrSig && !editing) {
     arrSig = sig;
     const sceneOpts = (sel) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<option value="${k}"${k === sel ? ' selected' : ''}>SCENE ${k + 1}${x.gv_scene_tracks(k) ? '' : ' (EMPTY)'}</option>`).join('');
-    const fillOpts = (sel) => ['NO FILL', 'FILL: DRUMS', 'FILL: ALL'].map((t, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${t}</option>`).join('');
+    const fillOpts = (sel) => ['NO TRANSITION', 'FILL: DRUMS', 'FILL: ALL', 'DRUM DROP', 'FILTER SWEEP'].map((t, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${t}</option>`).join('');
     list.innerHTML = n ? fields.map((_, i) => `<div class="arow" data-i="${i}"><span class="anum">${i + 1}</span>` +
       `<select data-f="0" data-help="The scene this section plays (the SCENES table above says what it plays).">${sceneOpts(x.gv_arr_get(i, 0))}</select>` +
-      `<label data-help="How many bars the section lasts.">BARS <input type="number" data-f="1" min="1" max="64" value="${x.gv_arr_get(i, 1)}"></label>` +
-      `<select data-f="2" data-help="A fill on the section's last bar: drum tracks only, or every track.">${fillOpts(x.gv_arr_get(i, 2))}</select>` +
+      `<label data-help="How many bars the scene plays.">BARS <input type="number" data-f="1" min="1" max="64" value="${x.gv_arr_get(i, 1)}"></label>` +
+      `<label data-help="Play those bars this many times before the next section (the transition comes in the very last bar).">&times; <input type="number" data-f="3" min="1" max="16" value="${x.gv_arr_get(i, 3)}"></label>` +
+      `<select data-f="2" data-help="The transition in the section's last bar, into the next one. FILL: DRUMS or FILL: ALL plays a fill. DRUM DROP: the drum tracks fall silent. FILTER SWEEP: the SWEEP CC falls from 127 to 0 through the bar on every track's channel and is back at 127 on the bar line (map it in Ableton to a filter's cutoff, Cmd+M).">${fillOpts(x.gv_arr_get(i, 2))}</select>` +
       `<button data-a="ins" data-help="Add a section after this one.">+</button><button data-a="del" data-help="Remove this section.">&#10005;</button><i class="abar"><b></b></i></div>`).join('')
       : '<p class="mnone">NO SECTIONS YET. SET UP SCENES ABOVE (OR STORE THEM ON PERFORM), THEN + ADD SECTION.</p>';
   }
@@ -801,10 +806,10 @@ function drawArrange() {
   list.querySelectorAll('.arow').forEach((r, i) => {
     r.classList.toggle('cur', i === cur);
     const b = r.querySelector('.abar b');
-    b.style.width = i === cur ? ((w % 1000) / Math.max(1, x.gv_arr_get(i, 1)) * 100).toFixed(0) + '%' : '0';
+    b.style.width = i === cur ? ((w % 1000) / Math.max(1, x.gv_arr_get(i, 4)) * 100).toFixed(0) + '%' : '0';
   });
   const total = x.gv_arr_total();
-  setTxt($('arrstate'), `${n} SECTION${n === 1 ? '' : 'S'}, ${total} BARS` + (cur >= 0 ? ` . PLAYING ${cur + 1}, BAR ${(w % 1000) + 1} OF ${x.gv_arr_get(cur, 1)}` : x.gv_arr_on() && n ? ' . STARTS FROM SECTION 1 ON PLAY' : ''));
+  setTxt($('arrstate'), `${n} SECTION${n === 1 ? '' : 'S'}, ${total} BARS` + (cur >= 0 ? ` . PLAYING ${cur + 1}, BAR ${(w % 1000) + 1} OF ${x.gv_arr_get(cur, 4)}` : x.gv_arr_on() && n ? ' . STARTS FROM SECTION 1 ON PLAY' : ''));
 }
 
 // ---------------------------------------------------------------- piano roll

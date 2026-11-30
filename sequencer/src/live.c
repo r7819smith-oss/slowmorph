@@ -84,14 +84,47 @@ static void switch_song(Seq *s) {
 
 void live_start_song_now(Seq *s) { if (s->live.song_q >= 0) switch_song(s); }
 
+int live_arr_len(const ArrSection *sec) { return sec->bars * (sec->reps > 1 ? sec->reps : 1); }
+
+int live_sweep_cc(const Seq *s) { return s->arr.sweep_cc ? s->arr.sweep_cc & 127 : 74; }
+
+/* SWEEP's CC on every channel the tracks use. */
+static void sweep_send(Seq *s, int v) {
+    unsigned done = 0;
+    for (int t = 0; t < SEQ_TRACKS; t++) {
+        unsigned ch = s->track[t].channel & 15;
+        if (done & (1u << ch)) continue;
+        done |= 1u << ch;
+        out3(s, (uint8_t)(0xB0 | ch), (uint8_t)live_sweep_cc(s), (uint8_t)v);
+    }
+}
+
+/* The section's last bar: its transition (fill, drop or sweep) on, else off. */
 static void arr_fills(Seq *s) {
     const Arrange *a = &s->arr;
     s->live.fill_auto = 0;
-    if (!a->on || a->pos >= a->n) return;
-    const ArrSection *sec = &a->sec[a->pos];
-    if (sec->fill == ARR_FILL_OFF || a->bar + 1 != sec->bars) return;
-    for (int t = 0; t < SEQ_TRACKS; t++)
-        if (sec->fill == ARR_FILL_ALL || s->track[t].type == TRACK_DRUMS) s->live.fill_auto |= (uint16_t)(1u << t);
+    s->live.drop = 0;
+    int was = s->live.sweeping;
+    s->live.sweeping = 0;
+    if (a->on && a->pos < a->n) {
+        const ArrSection *sec = &a->sec[a->pos];
+        if (sec->fill != ARR_FILL_OFF && a->bar + 1 == live_arr_len(sec)) {
+            if (sec->fill == ARR_FILL_SWEEP) s->live.sweeping = 1;
+            else for (int t = 0; t < SEQ_TRACKS; t++) {
+                int dr = s->track[t].type == TRACK_DRUMS;
+                if (sec->fill == ARR_FILL_DROP) { if (dr) s->live.drop |= (uint16_t)(1u << t); }
+                else if (sec->fill == ARR_FILL_ALL || dr) s->live.fill_auto |= (uint16_t)(1u << t);
+            }
+        }
+    }
+    if (was && !s->live.sweeping) sweep_send(s, 127);   /* the bar line: wide open again */
+}
+
+void live_sweep_tick(Seq *s) {
+    if (!s->live.sweeping || s->live.count_left) return;
+    uint32_t in = s->tick % BAR;
+    if (in % (BAR / 16)) return;
+    sweep_send(s, 127 - (int)(in / (BAR / 16)) * 127 / 15);   /* 127 down to 0 over the bar, in 16ths */
 }
 
 /* Start, or a song swapped in: section 1, bar 1. */
@@ -99,7 +132,7 @@ static void arr_begin(Seq *s) {
     Arrange *a = &s->arr;
     a->pos = 0;
     a->bar = 0;
-    s->live.fill_auto = 0;
+    arr_fills(s);
     if (!a->on || !a->n) return;
     live_scene_recall(s, a->sec[0].scene);
     arr_fills(s);
@@ -108,12 +141,12 @@ static void arr_begin(Seq *s) {
 /* A bar line: 1 if the arrangement ended and playback stopped. */
 static int arr_bar(Seq *s) {
     Arrange *a = &s->arr;
-    if (!a->on || !a->n) { s->live.fill_auto = 0; return 0; }
+    if (!a->on || !a->n) { arr_fills(s); return 0; }
     if (a->pos >= a->n) a->pos = 0;
-    if (++a->bar >= a->sec[a->pos].bars) {
+    if (++a->bar >= live_arr_len(&a->sec[a->pos])) {
         a->bar = 0;
         if (++a->pos >= a->n) {
-            if (a->end == ARR_STOP) { a->pos = 0; s->live.fill_auto = 0; seq_stop(s); return 1; }
+            if (a->end == ARR_STOP) { a->pos = 0; a->bar = 0; arr_fills(s); seq_stop(s); return 1; }
             a->pos = 0;
         }
         live_scene_recall(s, a->sec[a->pos].scene);
@@ -135,6 +168,8 @@ int live_start(Seq *s) {
 }
 
 void live_stop(Seq *s) {
+    if (s->live.sweeping) { s->live.sweeping = 0; sweep_send(s, 127); }
+    s->live.drop = 0;
     s->live.count_left = 0;
     s->live.stop_pending = 0;
     click_off(s);
@@ -205,6 +240,30 @@ void live_scene_set(Seq *s, int k, int t, int on, int slot) {
     }
     if (on) m->on |= (uint8_t)(1 << t); else m->on &= (uint8_t)~(1 << t);
     m->slot[t] = (uint8_t)clampi(slot, 0, SEQ_SLOTS - 1);
+}
+
+int live_scene_capture(Seq *s) {
+    for (int k = 0; k < LIVE_SCENES; k++) {
+        if (s->arr.scene[k].custom) continue;
+        int busy = 0;
+        for (int t = 0; t < SEQ_TRACKS && !busy; t++) {
+            busy = s->track[t].slot[k].used != 0;
+            for (int j = 0; j < LIVE_SCENES && !busy; j++)   /* another scene plays this slot */
+                busy = j != k && s->arr.scene[j].custom && live_scene_on(s, j, t) && s->arr.scene[j].slot[t] == k;
+        }
+        if (busy) continue;
+        SceneMap *m = &s->arr.scene[k];
+        m->custom = 1;
+        m->on = 0;
+        for (int t = 0; t < SEQ_TRACKS; t++) {
+            seq_slot_store(s, t, k);
+            m->slot[t] = (uint8_t)k;
+            if (seq_track_audible(s, t)) m->on |= (uint8_t)(1u << t);
+        }
+        s->live.scene = (int8_t)k;
+        return k;
+    }
+    return -1;
 }
 
 void live_scene_reset(Seq *s, int k) {
@@ -450,14 +509,15 @@ int live_counting(const Seq *s, int *bars, int *beats) {
 
 int live_arr_total(const Seq *s) {
     int n = 0;
-    for (int i = 0; i < s->arr.n && i < ARR_MAX; i++) n += s->arr.sec[i].bars;
+    for (int i = 0; i < s->arr.n && i < ARR_MAX; i++) n += live_arr_len(&s->arr.sec[i]);
     return n;
 }
 
 static ArrSection arr_clean(ArrSection x) {
     x.scene = (uint8_t)clampi(x.scene, 0, LIVE_SCENES - 1);
     x.bars = (uint8_t)clampi(x.bars, 1, 64);
-    x.fill = (uint8_t)clampi(x.fill, ARR_FILL_OFF, ARR_FILL_ALL);
+    x.fill = (uint8_t)clampi(x.fill, ARR_FILL_OFF, ARR_FILL_SWEEP);
+    x.reps = (uint8_t)clampi(x.reps, 1, 16);
     return x;
 }
 
@@ -496,9 +556,14 @@ void live_arr_save(const Seq *s, FILE *f) {
         for (int t = 0; t < SEQ_TRACKS; t++) fprintf(f, " %d", m->slot[t]);
         fputc('\n', f);
     }
+    if (a->sweep_cc) fprintf(f, "aw %d\n", a->sweep_cc);   /* SWEEP's CC; older versions skip it */
     if (!a->on && !a->n) return;
-    fprintf(f, "ar %d %d %d\n", a->on, a->end, a->n);   /* "ar ON END N", then "as I SCENE BARS FILL"; older versions skip them */
-    for (int i = 0; i < a->n; i++) fprintf(f, "as %d %d %d %d\n", i, a->sec[i].scene, a->sec[i].bars, a->sec[i].fill);
+    fprintf(f, "ar %d %d %d\n", a->on, a->end, a->n);   /* "ar ON END N", then "as I SCENE BARS FILL [REPS]"; older versions skip them */
+    for (int i = 0; i < a->n; i++) {
+        const ArrSection *x = &a->sec[i];
+        if (x->reps > 1) fprintf(f, "as %d %d %d %d %d\n", i, x->scene, x->bars, x->fill, x->reps);   /* REPS: older versions read the first four */
+        else fprintf(f, "as %d %d %d %d\n", i, x->scene, x->bars, x->fill);
+    }
 }
 
 void live_save(const Seq *s, FILE *f) {
@@ -549,7 +614,7 @@ void live_launch_tick(Seq *s) {
     if (l->scene_q >= 0 && next % (l->quant ? l->quant : 1) == 0) { live_launch_note(s, l->scene_q); return; }
     const Arrange *a = &s->arr;
     if (!a->on || !a->n || a->pos >= a->n) return;
-    if (a->bar + 1 < a->sec[a->pos].bars) return;
+    if (a->bar + 1 < live_arr_len(&a->sec[a->pos])) return;
     int p = a->pos + 1;
     if (p >= a->n) {
         if (a->end == ARR_STOP) return;
@@ -569,11 +634,13 @@ int live_load_line(Seq *s, const char *line) {
         s->arr.on = a != 0;
         s->arr.end = b == ARR_STOP ? ARR_STOP : ARR_LOOP;
         s->arr.n = (uint8_t)clampi(c, 0, ARR_MAX);
-        for (int i = 0; i < s->arr.n; i++) s->arr.sec[i] = arr_clean((ArrSection){0, 4, 0});
+        for (int i = 0; i < s->arr.n; i++) s->arr.sec[i] = arr_clean((ArrSection){0, 4, 0, 1});
         return 1;
     }
-    if (sscanf(line, "as %d %d %d %d", &a, &b, &c, &d) == 4) {
-        if (a >= 0 && a < s->arr.n) s->arr.sec[a] = arr_clean((ArrSection){(uint8_t)clampi(b, 0, 255), (uint8_t)clampi(c, 0, 255), (uint8_t)clampi(d, 0, 255)});
+    if (sscanf(line, "aw %d", &a) == 1) { s->arr.sweep_cc = (uint8_t)clampi(a, 0, 127); return 1; }
+    e = 1;
+    if (sscanf(line, "as %d %d %d %d %d", &a, &b, &c, &d, &e) >= 4) {
+        if (a >= 0 && a < s->arr.n) s->arr.sec[a] = arr_clean((ArrSection){(uint8_t)clampi(b, 0, 255), (uint8_t)clampi(c, 0, 255), (uint8_t)clampi(d, 0, 255), (uint8_t)clampi(e, 0, 255)});
         return 1;
     }
     int sl[SEQ_TRACKS];

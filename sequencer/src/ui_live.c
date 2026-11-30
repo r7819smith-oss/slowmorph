@@ -393,7 +393,7 @@ static void draw_perform(SDL_Renderer *r, const Seq *s, const Ui *u) {
 enum { AR_ON, AR_END, AR_FIRST };
 static const int ARR_BARS[] = {1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64};
 #define N_ARR_BARS ((int)(sizeof ARR_BARS / sizeof ARR_BARS[0]))
-static const char *ARR_FILL_NAME[3] = {"", "+DRUM FILL", "+FILL ALL"};
+static const char *ARR_FILL_NAME[5] = {"", "+DRUM FILL", "+FILL ALL", "+DRUM DROP", "+SWEEP"};
 static const Col SCENE_COL[8] = {{235, 90, 80}, {240, 180, 60}, {90, 200, 130}, {90, 150, 240},
                                  {200, 110, 220}, {80, 200, 210}, {210, 210, 90}, {170, 130, 240}};
 
@@ -407,8 +407,10 @@ static void arr_row_text(const Seq *s, int row, char *label, char *val) {
     if (i >= a->n) { snprintf(label, 24, "+ ADD SECTION"); snprintf(val, 24, "A"); return; }
     const ArrSection *x = &a->sec[i];
     snprintf(label, 24, "%2d SCENE %d", i + 1, x->scene + 1);
-    if (x->fill) snprintf(val, 24, "%d %s", x->bars, ARR_FILL_NAME[x->fill % 3]);
-    else snprintf(val, 24, "%d BAR%s", x->bars, x->bars > 1 ? "S" : "");
+    char reps[8] = "";
+    if (x->reps > 1) snprintf(reps, sizeof reps, "X%d", x->reps);   /* repeats (set in the browser) */
+    if (x->fill) snprintf(val, 24, "%d%s %s", x->bars, reps, ARR_FILL_NAME[x->fill % 5]);
+    else snprintf(val, 24, "%d BAR%s%s", x->bars, x->bars > 1 ? "S" : "", reps);
 }
 
 static void arr_press(Seq *s, Ui *u, Btn b, int dx, int dy) {
@@ -419,7 +421,7 @@ static void arr_press(Seq *s, Ui *u, Btn b, int dx, int dy) {
     int r = *row, i = r - AR_FIRST;
     if (r == AR_ON && (dx || b == B_A)) {
         a->on ^= 1;
-        if (a->on && !a->n) live_arr_insert(s, 0, (ArrSection){(uint8_t)(s->live.scene > 0 ? s->live.scene : 0), 8, ARR_FILL_OFF});
+        if (a->on && !a->n) live_arr_insert(s, 0, (ArrSection){(uint8_t)(s->live.scene > 0 ? s->live.scene : 0), 8, ARR_FILL_OFF, 1});
         say(u, a->on ? "ARRANGE ON: START PLAYS FROM SECTION 1" : "ARRANGE OFF");
         return;
     }
@@ -427,7 +429,7 @@ static void arr_press(Seq *s, Ui *u, Btn b, int dx, int dy) {
     if (r < AR_FIRST) return;
     if (i >= a->n) {   /* + ADD SECTION */
         if (b != B_A) return;
-        ArrSection x = a->n ? a->sec[a->n - 1] : (ArrSection){0, 8, ARR_FILL_OFF};
+        ArrSection x = a->n ? a->sec[a->n - 1] : (ArrSection){0, 8, ARR_FILL_OFF, 1};
         if (a->n) x.scene = (uint8_t)((x.scene + 1) % LIVE_SCENES);
         live_arr_insert(s, a->n, x);
         if (a->n == ARR_MAX) *row = AR_FIRST + a->n - 1;
@@ -440,7 +442,7 @@ static void arr_press(Seq *s, Ui *u, Btn b, int dx, int dy) {
         while (k < N_ARR_BARS - 1 && ARR_BARS[k] < x->bars) k++;
         x->bars = (uint8_t)ARR_BARS[clampi(k + dx, 0, N_ARR_BARS - 1)];
     }
-    else if (b == B_X) x->fill = (uint8_t)((x->fill + 1) % 3);
+    else if (b == B_X) x->fill = (uint8_t)((x->fill + 1) % 5);
     else if (b == B_A) {
         if (a->n >= ARR_MAX) { say(u, "16 SECTIONS IS THE MOST"); return; }
         live_arr_insert(s, i + 1, *x);
