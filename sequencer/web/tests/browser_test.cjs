@@ -73,6 +73,9 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.x.gv_step_on(5, 2)) === 0, 'Ctrl+Z undoes it');
   // settings: pick a generator from the menu, roll, type a length, drag a fader
   await page.click('#grid .trow:nth-child(6) .tlabel .tn');
+  await page.keyboard.press('t');
+  ok(await page.$eval('body', (b) => b.dataset.view) === 'track' && await page.locator('.card[data-tab=track]').first().isVisible()
+    && !(await page.locator('.card[data-tab=edit]').isVisible()), 'key T: the TRACK tab shows TRACK, GENERATE, EVOLVE and hides STEP');
   const genSel = page.locator('.card:nth-child(3) select').first();
   await genSel.selectOption({ label: 'WALK' });
   await page.click('text=ROLL NEW PATTERN');
@@ -82,7 +85,7 @@ const fakeMidi = () => {
   await lenBox.fill('12');
   await lenBox.press('Enter');
   ok(await page.evaluate(() => window.genvolve.core.x.gv_len(5)) === 12, 'LENGTH typed as 12');
-  const fader = page.locator('.card:nth-child(4) .ctl').filter({ hasText: 'AMOUNT' }).locator('input[type=range]');
+  const fader = page.locator('.card:nth-child(5) .ctl').filter({ hasText: 'AMOUNT' }).locator('input[type=range]');
   await fader.fill('60');
   ok(await page.evaluate(() => window.genvolve.core.param(37).value) === 60, 'AMOUNT fader to 60%');
   await page.click('#undo');
@@ -99,8 +102,9 @@ const fakeMidi = () => {
   // drum track lanes
   await page.selectOption('#clockmode', 'ableton');
   await page.evaluate(() => { window.genvolve.core.x.gv_select(3, 0, 0); });
-  const trackSel = (name) => page.locator('.card:nth-child(2) .ctl').filter({ has: page.locator('.lab', { hasText: new RegExp('^' + name) }) }).locator('select');
+  const trackSel = (name) => page.locator('.card:nth-child(2) .ctl').filter({ has: page.locator('.lab', { hasText: new RegExp('^' + name + '$') }) }).locator('select');
   await trackSel('TYPE').selectOption({ label: 'DRUMS (8 LANES)' });
+  await page.keyboard.press('e');
   await page.waitForTimeout(100);
   ok(!(await page.$eval('#drums', (d) => d.hidden)), 'a drum track opens its lanes');
   ok(await page.$eval('#roll', (d) => d.hidden), 'no piano roll on a drum track');
@@ -127,8 +131,9 @@ const fakeMidi = () => {
   ok(clicked && await page.evaluate((c) => document.querySelectorAll('#rollgrid .prow')[0].parentNode.querySelectorAll('.pc.on').length > 0, clicked), 'the note is drawn in the roll');
 
   // instrument + style per track
+  await page.keyboard.press('t');
   await trackSel('INSTRUMENT').selectOption({ label: 'BASS' });
-  await trackSel('STYLE').selectOption({ label: 'FUNK' });
+  await trackSel('INSTRUMENT STYLE').selectOption({ label: 'FUNK' });
   await page.waitForTimeout(100);
   const lab0 = await page.$eval('#grid .tlabel .tg', (e) => e.textContent);
   ok(/BASS\/FUNK/.test(lab0), `track 1 is BASS / FUNK (${lab0})`);
@@ -144,8 +149,10 @@ const fakeMidi = () => {
 
   // EXPORT MIDI: one exact file per track
   ok(/^LOOP \d+ BARS?( ~)?$|^LOOP 999\+ BARS/.test(await page.$eval('#loop', (e) => e.textContent)), 'loop length in the header');
+  await page.click('#filebtn');
+  ok(!(await page.$eval('#filemenu', (d) => d.hidden)), 'FILE opens its menu');
   await page.click('#exportbtn');
-  ok(!(await page.$eval('#export', (d) => d.hidden)), 'export panel opens');
+  ok(!(await page.$eval('#export', (d) => d.hidden)) && await page.$eval('#filemenu', (d) => d.hidden), 'EXPORT MIDI opens the export panel and closes the menu');
   await page.fill('#xbars', '4');
   await page.click('#xrealign');
   await page.waitForTimeout(100);
@@ -177,10 +184,10 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.save()) === before, 'pattern kept across a reload');
   ok(await page.$eval('#clockmode', (s) => s.value) === 'ableton', 'clock choice kept');
 
-  // LIVE and ARRANGE tabs
-  await page.keyboard.press('l');
-  ok(!(await page.$eval('#live', (e) => e.hidden)) && (await page.$$('#strips .strip')).length === 8 && (await page.$$('#scenes .scene')).length === 8, 'LIVE tab: 8 scenes, 8 track strips');
-  ok(await page.$eval('#roll', (e) => e.hidden) && await page.$eval('#drums', (e) => e.hidden), 'piano roll hidden on LIVE');
+  // PERFORM and ARRANGE tabs
+  await page.keyboard.press('p');
+  ok(!(await page.$eval('#live', (e) => e.hidden)) && (await page.$$('#strips .strip')).length === 8 && (await page.$$('#scenes .scene')).length === 8, 'PERFORM tab: 8 scenes, 8 track strips');
+  ok(!(await page.locator('#roll').isVisible()) && !(await page.locator('#drums').isVisible()) && !(await page.locator('#inspector').isVisible()), 'no piano roll or cards on PERFORM');
   await page.click('#scenes .scene:nth-child(1) .store');
   if (!(await page.evaluate(() => window.genvolve.core.x.gv_scene_tracks(0) === 8))) await page.click('#scenes .scene:nth-child(1) .store');
   ok(await page.evaluate(() => window.genvolve.core.x.gv_scene_tracks(0) === 8), 'STORE scene 1');
@@ -219,11 +226,13 @@ const fakeMidi = () => {
   ok((await page.$$('#arrlist .arow')).length === 0, 'and remove it');
   await page.keyboard.press('n');
   await page.waitForTimeout(100);
-  ok(await page.$eval('#live', (e) => e.hidden), 'N: back to the notes');
+  ok(await page.$eval('#live', (e) => e.hidden) && await page.locator('#roll').isVisible(), 'N: back to the notes (EDIT)');
 
   // MIDI keyboard: KEYS starts at NONE; RECORD step-records into the selected track
   ok(await page.$eval('#keysin', (s) => s.value) === '', 'KEYS starts at NONE');
+  await page.click('#setupbtn');
   await page.selectOption('#keysin', 'k1');
+  ok(!(await page.$eval('#setupmenu', (m) => m.hidden)) && !(await page.$eval('#keysmode', (m) => m.hidden)), 'SETUP menu stays open, KEYS mode shows');
   await page.selectOption('#keysmode', 'record');
   const rec = await page.evaluate(async () => {
     const g = window.genvolve;
@@ -239,6 +248,7 @@ const fakeMidi = () => {
   ok(rec.a === 61 && rec.b === 63 && rec.clockStill === 5, `KEYS RECORD: step record T2 steps 4, 5 (${rec.a}, ${rec.b})`);
   ok(rec.thru >= 1 && rec.offs >= 1, 'and you hear what you play on the track\'s channel');
   await page.click('#undo'); await page.click('#undo');
+  await page.click('#setupbtn');
   await page.selectOption('#keysmode', 'play');
   await page.selectOption('#keysin', '');
 
@@ -278,8 +288,8 @@ const fakeMidi = () => {
     await page.selectOption('#rolllock', 'all');
   } else ok(false, 'piano roll shown for T2');
 
-  // VARIATION on the LIVE tab: A/B flips keep each version; MUTATE; AUTO FILL
-  await page.keyboard.press('l');
+  // VARY tab: A/B flips keep each version; MUTATE; AUTO FILL (PERFORM)
+  await page.keyboard.press('v');
   const a0 = await page.evaluate(() => window.genvolve.core.save());
   await page.click('#abB');
   await page.evaluate(() => window.genvolve.core.x.gv_toggle(0, 7));
@@ -296,9 +306,11 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.save()) !== a0, 'MUTATE changes the pattern');
   await page.click('#undo');
   ok(await page.evaluate(() => window.genvolve.core.save()) === a0, 'and UNDO takes it back');
+  await page.keyboard.press('p');
   await page.selectOption('#afevery', '4');
   ok(await page.evaluate(() => window.genvolve.core.x.gv_auto_fill()) === 4, 'AUTO FILL every 4 bars');
   await page.selectOption('#afevery', '0');
+  await page.keyboard.press('v');
   await page.selectOption('#mphto', '0');
   await page.click('#mphgo');
   ok(await page.waitForFunction(() => document.getElementById('mphgo').textContent === 'STOP', null, { timeout: 2000 }).then(() => true, () => false)
@@ -316,36 +328,28 @@ const fakeMidi = () => {
   await page.click('#undo');
   await page.keyboard.press('n');
 
-  // one screen: on a laptop-sized window the page does not scroll; the
-  // piano roll and the cards fold away, the other takes the room, and the
-  // choice is kept
+  // one screen, in tabs: on a laptop-sized window the page does not scroll
+  // on any tab, and the tab is kept across a reload
   await page.setViewportSize({ width: 1280, height: 760 });
   await page.keyboard.press('2');
   await page.waitForTimeout(200);
-  const fits = await page.evaluate(() => document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth);
-  ok(fits, 'whole page fits a 1280x760 window');
-  const edH = () => page.$eval('#editor', (e) => e.getBoundingClientRect().height);
-  const cardsH = () => page.$eval('#inspector', (e) => e.getBoundingClientRect().height);
-  const ed0 = await edH(), cards0 = await cardsH();
-  await page.click('.etabs .fold');
-  ok((await edH()) < 50 && (await cardsH()) > cards0 + 50, `piano roll folds away and the cards grow (${ed0} -> ${await edH()}, ${cards0} -> ${await cardsH()})`);
-  await page.keyboard.press('e');
-  ok(Math.abs((await edH()) - ed0) < 10, `key E brings it back (${ed0} -> ${await edH()})`);
-  await page.keyboard.press('c');
-  ok(await page.$eval('#inspector', (e) => getComputedStyle(e).display === 'none') && (await edH()) > ed0 + 50, 'key C folds the cards and the roll grows');
+  for (const k of ['e', 't', 'v', 'p', 'a', 's', 'm']) {
+    await page.keyboard.press(k);
+    await page.waitForTimeout(80);
+    const f = await page.evaluate(() => [document.body.dataset.view, document.documentElement.scrollHeight <= innerHeight && document.documentElement.scrollWidth <= innerWidth]);
+    ok(f[1], `the page fits a 1280x760 window on the ${f[0]} tab`);
+  }
+  ok(await page.locator('.card[data-tab=mod]').isVisible() && !(await page.locator('.card[data-tab=song]').isVisible()), 'MOD tab shows only the MOD card');
+  await page.click('#tabs [data-view=song]');
   await page.reload();
   await page.waitForFunction(() => window.genvolve);
-  ok(await page.evaluate(() => document.body.classList.contains('folded-cards')), 'folding kept across a reload');
-  await page.keyboard.press('c');
-  // drag the bar between them
-  const bar = await page.$eval('#cardsbar', (e) => { const r = e.getBoundingClientRect(); return { x: r.left + 400, y: r.top + r.height / 2 }; });
-  const h0 = await cardsH();
-  await page.mouse.move(bar.x, bar.y); await page.mouse.down(); await page.mouse.move(bar.x, bar.y - 80, { steps: 4 }); await page.mouse.up();
-  ok(Math.abs((await cardsH()) - (h0 + 80)) < 6, `dragging the bar makes the cards taller (${h0} -> ${await cardsH()})`);
-  await page.dblclick('#cardsbar');
-  ok(Math.abs((await cardsH()) - h0) < 6, 'double-click: the usual split again');
+  ok(await page.$eval('body', (b) => b.dataset.view) === 'song' && await page.locator('.card[data-tab=song]').isVisible(), 'the tab is kept across a reload');
+  await page.keyboard.press('e');
+  await page.waitForTimeout(150);
+  ok(await page.locator('#roll').isVisible() || await page.locator('#drums').isVisible(), 'E: the piano roll (or drum lanes) again');
 
   // PER TRACK: T1 to another port; its notes go there, the rest stay on MIDI OUT
+  await page.click('#setupbtn');
   await page.click('#portsbtn');
   await page.locator('#portlist select').nth(0).selectOption('Other synth');
   await page.click('#pclose');
@@ -365,6 +369,7 @@ const fakeMidi = () => {
   });
   ok(routed.other > 0 && routed.otherOk, `T1's notes go to Other synth (${routed.other})`);
   ok(routed.mainNoT1, `and not to MIDI OUT, which keeps the rest (${routed.main})`);
+  await page.click('#setupbtn');
   await page.click('#portsbtn');
   await page.click('#pallmain');
   await page.click('#pclose');
@@ -403,20 +408,21 @@ const fakeMidi = () => {
   ok(await page.$eval('#lgrid canvas', (c) => c.width === 256), 'cards have a picture of the grid');
   await page.click('#lclose');
 
-  // SEED: the same word rebuilds the same set
+  // SEED: the same word rebuilds the same set (NEW SET twice, or Enter)
   await page.fill('#seed', 'heron');
-  await page.click('#seedgo');
+  await page.click('#newstyle'); await page.click('#newstyle');
   const s1 = await page.evaluate(() => window.genvolve.core.save());
   await page.fill('#seed', 'otter');
   await page.press('#seed', 'Enter');
   const s2 = await page.evaluate(() => window.genvolve.core.save());
   await page.fill('#seed', 'HERON');
-  await page.click('#seedgo');
+  await page.click('#newstyle'); await page.click('#newstyle');
   const s3 = await page.evaluate(() => window.genvolve.core.save());
   ok(s1 === s3 && s1 !== s2, 'SEED: heron, otter, heron again gives the first set back');
   ok(await page.$$eval('#seeds option', (o) => o.map((e) => e.value).join()) === 'HERON,OTTER', 'recent seeds offered');
 
   // SHARE: a link with the whole set opens it in another browser; theirs is kept
+  await page.click('#filebtn');
   await page.click('#sharebtn');
   await page.waitForFunction(() => document.getElementById('sharelink').value.includes('#set='));
   const link = await page.$eval('#sharelink', (e) => e.value);

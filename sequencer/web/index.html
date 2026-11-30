@@ -23,45 +23,62 @@
   <label id="sendclockwrap" data-help="With Genvolve as the clock: also send MIDI clock and Start/Stop, so Ableton (set to EXT) can follow."><input type="checkbox" id="sendclock"> SEND CLOCK</label>
   <span id="clockstatus" class="status"></span>
   <span class="hright">
-    <button id="libbtn" data-help="LIBRARY: sets you keep in this browser, with pictures and tags (genre and mood) to find them again.">LIBRARY</button>
     <button id="panic" data-help="Stop every note that is sounding, on every channel.">PANIC</button>
     <button id="helpbtn" data-help="How to set up the Mac and Ableton, and how to play Genvolve.">HELP</button>
   </span>
 </header>
 <nav>
+  <span class="menuwrap"><button id="setupbtn" class="menubtn" data-help="SETUP: the MIDI ports (notes out, clock in, a keyboard), ports for each track and the drum map. Set once.">SETUP &#9662;</button>
+    <div id="setupmenu" class="menu" hidden>
   <label>OUT <select id="out" data-help="Where the notes go. Choose IAC Driver Bus 1 for Ableton. Tracks T1-T8 send on MIDI channels 1-8 (or the channel set on the TRACK card)."></select></label>
   <button id="portsbtn" data-help="Send tracks to different MIDI ports: Ableton, the FM1 and the Digitone together.">PER TRACK</button>
   <label id="inwrap">CLOCK IN <select id="in" data-help="Where Ableton's clock comes in. Choose IAC Driver Bus 2 (Ableton: Out Bus 2, Sync on)."></select></label>
   <label id="keyswrap">KEYS <select id="keysin" data-help="A MIDI keyboard (or pads) to play into Genvolve. NONE leaves it to Ableton."></select>
     <select id="keysmode" data-help="What the keyboard does. PLAY: you hear it on the selected track's channel. RECORD: what you play goes into the selected track (playing: on the nearest step; stopped: step by step from the selected step, hold keys for a chord on a POLY track; drum tracks: the DRUM MAP note picks the lane). TRANSPOSE: a key moves every note into that key at the next bar line. SET KEY: a key sets KEY, as the KEY CHANGE setting says.">
       <option value="play">PLAY</option><option value="record">RECORD</option><option value="transpose">TRANSPOSE</option><option value="key">SET KEY</option></select></label>
-  <label>STYLE <select id="style" data-help="The song's music style. NEW FROM STYLE then makes a whole new set of tracks in it, with its tempo and key."></select></label>
   <label data-help="The MIDI note each drum lane sends">DRUMS <select id="drummap" data-help="The MIDI note each drum lane sends. GM matches an Ableton Drum Rack (kick 36 = C1)."></select></label>
-  <button id="newstyle" data-help="A whole band in the STYLE chosen to the left, with its tempo and key: 8 tracks: the style's four parts and its other instruments (see the TRACK card's INSTRUMENT). Drums are always T1 and percussion T5, as on the Ableton starter pack. Locked tracks stay. Click twice. UNDO brings the old ones back.">NEW FROM STYLE</button>
+    </div></span>
+  <label>SONG STYLE <select id="style" data-help="The song's music style. NEW SET then makes a whole new set of tracks in it, with its tempo and key."></select></label>
+  <button id="newstyle" data-help="A whole band in the STYLE chosen to the left, with its tempo and key: 8 tracks: the style's four parts and its other instruments (see the TRACK card's INSTRUMENT). Drums are always T1 and percussion T5, as on the Ableton starter pack. Locked tracks stay. With a word in SEED the set is made from it, and the same SEED and SONG STYLE always give the same set again (leave SEED empty for a random one). Click twice. UNDO brings the old ones back.">NEW SET</button>
+  <label data-help="A seed: any word or number. NEW SET then makes the set from it, and the same seed with the same SONG STYLE always gives the same set, so an idea is easy to find again: write the word down. Leave it empty for a random set. Enter makes the set.">SEED <input id="seed" maxlength="40" placeholder="optional word" list="seeds"></label><datalist id="seeds"></datalist>
   <span class="sep"></span>
   <button id="undo" data-help="Undo the last pattern change (Cmd/Ctrl+Z). Up to 32 steps back.">UNDO</button>
   <button id="redo" data-help="Redo what UNDO took back (Cmd/Ctrl+Shift+Z).">REDO</button>
   <button id="histbtn" class="mini" data-help="HISTORY: the last changes, newest first. Click one to go back to just before it (or forward again).">&#9662;</button>
   <div id="history" class="histpanel" hidden></div>
   <span class="sep"></span>
+  <span class="menuwrap"><button id="filebtn" class="menubtn" data-help="FILE: open and save .pat files, share a link, export MIDI for Ableton clips.">FILE &#9662;</button>
+    <div id="filemenu" class="menu" hidden>
   <button id="openfile" data-help="Open a pattern file (.pat), from the handheld too.">OPEN</button>
   <button id="savefile" data-help="Save the pattern as a .pat file, which the handheld can open too.">SAVE</button>
   <input type="file" id="fileinput" accept=".pat,.txt,text/plain" hidden>
   <button id="sharebtn" data-help="Share the whole set (every track, the song, scenes, arrangement and LFOs) as a link, or as a .pat file for the handheld.">SHARE</button>
-  <button id="exportbtn" data-help="Export bars of the pattern as MIDI files, exact to the bar, to drag into Ableton clips.">EXPORT</button>
+  <button id="exportbtn" data-help="Export bars of the pattern as MIDI files, exact to the bar, to drag into Ableton clips.">EXPORT MIDI</button>
+    </div></span>
+    <button id="libbtn" data-help="LIBRARY: sets you keep in this browser, with pictures and tags (genre and mood) to find them again.">LIBRARY</button>
   <span id="msg" class="msg"></span>
 </nav>
 <div id="nomidi" class="banner" hidden></div>
 
 <main>
   <section id="grid" class="grid"></section>
+  <div id="tabs" class="tabs">
+    <button data-view="edit" class="on" data-help="EDIT (key E): the selected track's piano roll (or drum lanes) and the selected step's settings.">EDIT</button>
+    <button data-view="track" data-help="TRACK (key T): how the selected track is made: its instrument, channel and length, its generator, and how it evolves.">TRACK</button>
+    <button data-view="vary" data-help="VARY (key V): change the pattern once: TRANSFORM, MUTATE, MORPH to a scene, CALL AND RESPONSE, GROOVE and A/B.">VARY</button>
+    <button data-view="live" data-help="PERFORM (key P): scenes that switch every track at the next bar line, DENSITY and FILL per track, AUTO FILL.">PERFORM</button>
+    <button data-view="arrange" data-help="ARRANGE (key A): a list of sections (a scene played for some bars) that plays from Start, for recording a whole song into Ableton; scene launch notes.">ARRANGE</button>
+    <button data-view="song" data-help="SONG (key S): tempo, swing, scale, key, harmony and realign, for every track.">SONG</button>
+    <button data-view="mod" data-help="MOD (key M): four LFOs that move MIDI CCs in Ableton.">MOD</button>
+    <span id="etabinfo" class="etabinfo"></span>
+  </div>
+  <div id="panes" class="panes">
   <section id="editor" class="editor">
-  <div class="etabs"><button class="fold" data-fold="editor" data-help="Hide or show this area (key E), to give the cards below more room.">&#9662;</button><button data-view="edit" class="on" data-help="The selected track's piano roll, or a drum track's eight lanes (key N).">NOTES</button><button data-view="live" data-help="Play it live (key L): mute, solo, DENSITY and FILL per track, and scenes that switch every track at the next bar line.">LIVE</button><button data-view="arrange" data-help="Arrange it (key A): a list of sections (a scene played for some bars) that plays from Start, for recording a whole song into Ableton.">ARRANGE</button><span id="etabinfo" class="etabinfo"></span><span class="seedbox"><label data-help="A seed: any word or number. NEW FROM SEED makes a whole new set in the STYLE from it, and the same seed with the same STYLE always gives the same set, so an idea is easy to find again: write the word down.">SEED <input id="seed" maxlength="40" placeholder="any word" list="seeds"></label><datalist id="seeds"></datalist><button id="seedgo" data-help="A whole new set in the STYLE, made from the SEED (UNDO takes it back). The same seed and STYLE always rebuild the same set.">NEW FROM SEED</button></span></div>
   <section id="roll" class="drums" hidden>
     <h2><span id="rolltitle">PIANO ROLL</span>
-      <span class="rollbtns"><select id="rolllock" data-help="ALL NOTES: every note, the ones outside the scale dimmed. SCALE ONLY: only the scale's notes have rows, so every click is in the key. CHORD TONES: the scale's rows, the current chord's notes lit (HARMONY's chord, or I), and a click on any other row takes the nearest chord note."><option value="all">ALL NOTES</option><option value="scale">SCALE ONLY</option><option value="chord">CHORD TONES</option></select><button id="rollup" data-help="Show higher notes.">&#9650; HIGHER</button><button id="rolldown" data-help="Show lower notes.">&#9660; LOWER</button><button id="rollfit" data-help="Centre the roll on the track's notes.">FIT</button></span></h2>
-    <div id="rollgrid" class="grid fold-body"></div>
-    <div id="rolllane" class="lane fold-body">
+      <span class="rollbtns"><label class="lanehint">ROWS</label><select id="rolllock" data-help="ALL NOTES: every note, the ones outside the scale dimmed. SCALE ONLY: only the scale's notes have rows, so every click is in the key. CHORD TONES: the scale's rows, the current chord's notes lit (HARMONY's chord, or I), and a click on any other row takes the nearest chord note."><option value="all">ALL NOTES</option><option value="scale">SCALE ONLY</option><option value="chord">CHORD TONES</option></select><button id="rollup" data-help="Show higher notes.">&#9650; HIGHER</button><button id="rolldown" data-help="Show lower notes.">&#9660; LOWER</button><button id="rollfit" data-help="Centre the roll on the track's notes.">FIT</button></span></h2>
+    <div id="rollgrid" class="grid"></div>
+    <div id="rolllane" class="lane">
       <div class="lanehead"><select id="lanesel" data-help="The lane under the piano roll: each step's VELOCITY or CHANCE (%), or a CC LANE that sends a MIDI CC as each step starts (to map in Ableton like a knob).">
           <option value="vel">VELOCITY</option><option value="prob">CHANCE</option><option value="cc">CC LANE</option></select>
         <span id="ccwrap"><label data-help="The CC number the lane sends (74 is often filter cutoff; in Ableton, MIDI Map mode: click a knob, then tick SEND and play).">CC <input type="number" id="ccnum" min="0" max="127" value="74"></label>
@@ -73,21 +90,24 @@
   </section>
   <section id="drums" class="drums" hidden>
     <h2><span id="drumstitle">DRUMS</span></h2>
-    <div id="drumgrid" class="grid fold-body"></div>
+    <div id="drumgrid" class="grid"></div>
   </section>
-  <section id="live" class="drums fold-body" hidden>
+  <section id="live" class="drums" hidden>
     <div class="scenes" id="scenes"></div>
     <div class="xrow lvbar"><label data-help="Scenes you click while it plays switch at the next bar line that is a multiple of this many bars from bar 1.">SWITCH EVERY <select id="quant"><option value="1">1 BAR</option><option value="2">2 BARS</option><option value="4">4 BARS</option><option value="8">8 BARS</option></select></label>
-      <span id="lvstate" class="lvstate"></span></div>
-    <div id="strips" class="strips"></div>
-    <div class="xrow lvbar vary">
-      <b class="vhead">VARIATION</b>
-      <label data-help="How much MUTATE changes: the chance each step changes, as EVOLVE AMOUNT does.">MUTATE <input type="number" id="mutamt" min="1" max="100" value="20">%</label>
-      <select id="mutwho" data-help="Mutate the selected track, or every track in use. Locked tracks and locked steps stay."><option value="sel">SELECTED TRACK</option><option value="all">ALL TRACKS</option></select>
-      <button id="mutgo" data-help="Change the pattern a little, once: one pass of evolution at this %, with the track's EVOLVE kinds (pitch, rhythm and velocity if none are ticked). UNDO takes it back.">MUTATE</button>
       <span class="sep"></span>
       <label data-help="A fill on the last bar of every so many bars, by itself (as holding FILL would). Saved with the pattern.">AUTO FILL <select id="afevery"><option value="0">OFF</option><option value="2">EVERY 2 BARS</option><option value="4">EVERY 4 BARS</option><option value="8">EVERY 8 BARS</option><option value="16">EVERY 16 BARS</option></select></label>
       <select id="afwho" data-help="Fill the drum tracks only, or every track."><option value="0">DRUMS</option><option value="1">ALL TRACKS</option></select>
+      <span id="lvstate" class="lvstate"></span></div>
+    <div id="strips" class="strips"></div>
+  </section>
+  <section id="vary" class="drums" hidden>
+    <div class="xrow lvbar vary">
+      <b class="vhead">MUTATE</b>
+      <label data-help="How much MUTATE changes: the chance each step changes, as EVOLVE AMOUNT does.">AMOUNT <input type="number" id="mutamt" min="1" max="100" value="20">%</label>
+      <select id="mutwho" data-help="Mutate the selected track, or every track in use. Locked tracks and locked steps stay."><option value="sel">SELECTED TRACK</option><option value="all">ALL TRACKS</option></select>
+      <button id="mutgo" data-help="Change the pattern a little, once: one pass of evolution at this %, with the track's EVOLVE kinds (pitch, rhythm and velocity if none are ticked). UNDO takes it back.">MUTATE</button>
+
       <span class="sep"></span>
       <span data-help="A/B: two versions of the whole set to compare. Click B to make a copy and change it; click A and B to flip between them while it plays. Each keeps its changes. UNDO takes a flip back.">A/B</span>
       <button id="abA" class="ab" data-help="Play version A.">A</button><button id="abB" class="ab" data-help="Play version B (the first time: a copy of A to change).">B</button>
@@ -122,7 +142,7 @@
       <button id="grgo" data-help="Write the feel into the steps' OFFSET and velocity (the STEP card shows them). UNDO takes it back.">APPLY</button>
     </div>
   </section>
-  <section id="arrange" class="drums fold-body" hidden>
+  <section id="arrange" class="drums" hidden>
     <div class="xrow lvbar"><label data-help="Play the arrangement: Start (in Ableton or here) begins at section 1 and moves on by itself."><input type="checkbox" id="arron"> ARRANGE ON</label>
       <label data-help="What happens after the last section.">AT THE END <select id="arrend"><option value="0">LOOP</option><option value="1">STOP</option></select></label>
       <span id="arrstate" class="lvstate"></span></div>
@@ -139,8 +159,8 @@
     </div>
   </section>
   </section>
-  <div id="cardsbar" class="cardsbar" data-help="Drag this bar up or down to share the room between the piano roll and the cards. Double-click it for the usual split. The triangle hides the cards (key C)."><button class="fold" data-fold="cards" data-help="Hide or show the cards (SONG, TRACK, GENERATE, EVOLVE, STEP, MOD; key C), to give the piano roll more room.">&#9662;</button> SONG &middot; TRACK &middot; GENERATE &middot; EVOLVE &middot; STEP &middot; MOD</div>
   <section id="inspector" class="inspector"></section>
+  </div>
 </main>
 
 <section id="library" class="help xport libpanel" hidden>
@@ -216,31 +236,31 @@
   <ul>
     <li><b>Grid:</b> click a step to switch it on or off. Shift-click (or right-click) just selects it, to edit it under STEP. Scroll the mouse wheel over a note to move it up or down (Shift: an octave). A drum track's row shows where any lane hits: select the track and its eight lanes open below.</li>
     <li><b>Piano roll:</b> click a note track's name and its piano roll opens under the grid. Click a square to put that step on that note, click it again to switch it off. HIGHER / LOWER / FIT move the view; dim rows are outside the scale. On a POLY track clicks add and remove chord notes.</li>
-    <li><b>LIVE tab</b> (key L, over the piano roll): per track M, S, a DENSITY fader (left: fewer notes, right: ghost notes; the pattern is not changed) and FILL while held (Shift-click keeps it on). SCENES: STORE keeps every track's pattern as scene 1-8 (pattern slot 1-8 of each track); click a scene to switch every track to it at the next SWITCH EVERY bar line, so it lands on the beat while Ableton records.</li>
+    <li><b>PERFORM tab</b> (key P): per track a DENSITY fader (left: fewer notes, right: ghost notes; the pattern is not changed) and FILL while held (Shift-click keeps it on); mute and solo are on the grid. SCENES: STORE keeps every track's pattern as scene 1-8 (pattern slot 1-8 of each track, the same slots as on the TRACK tab); click a scene to switch every track to it at the next SWITCH EVERY bar line, so it lands on the beat while Ableton records. AUTO FILL plays a fill on the last bar of every 2, 4, 8 or 16 bars.</li>
     <li><b>ARRANGE tab</b> (key A): sections, each a scene played for some bars, with a fill on its last bar if you like. Tick ARRANGE ON and Start (in Ableton or here) plays them in order, then loops or stops. Record it into Ableton's arrangement for a whole song. Saved with the pattern; the handheld's LIVE + RECORD pages use the same.</li>
-    <li><b>MOD card:</b> four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
-    <li><b>One screen:</b> the page fits the window. The triangle by PIANO ROLL (key E) folds the piano roll and drum lanes away; the triangle by SONG &middot; TRACK &middot; ... (key C) folds the cards. Drag that bar up or down to share the room (double-click it for the usual split). Each card scrolls on its own.</li>
-    <li><b>Instrument and style:</b> on the TRACK card choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD) and its own STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits; NEW PATTERN makes another. AS MADE leaves the track alone.</li>
+    <li><b>MOD tab</b> (key M): four LFOs that move MIDI CCs in Ableton (a filter, pan, a send, a macro). Pick a DESTINATION, tick SENDING, choose its LFO, where it goes (a track's channel), the CC number and LOW / HIGH. To map it in Ableton: press MIDI Map mode (Cmd+M), click the knob, then SEND ONCE. The meters show the LFOs and every destination's value as it moves. Saved with the pattern, and the handheld plays it too (M &gt; MODULATION).</li>
+    <li><b>One screen, in tabs:</b> the page fits the window. The T1-T8 grid always shows; under it one tab at a time: <b>EDIT</b> (E) piano roll or drum lanes and the selected STEP, <b>TRACK</b> (T) the selected track, its GENERATE and EVOLVE settings, <b>VARY</b> (V) one-off changes, <b>PERFORM</b> (P), <b>ARRANGE</b> (A), <b>SONG</b> (S) and <b>MOD</b> (M). The page remembers the tab. SETUP (MIDI ports, keyboard, drum map) and FILE (open, save, share, export) are menus in the bar.</li>
+    <li><b>Instrument and style:</b> on the TRACK tab choose what the track is (DRUMS, BASS, PADS, SYNTH, LEAD...) and its INSTRUMENT STYLE, e.g. BASS in FUNK, PADS in AMBIENT. Genvolve makes a pattern that fits. Change anything under GENERATE and the track keeps your generator (a * after its name on the grid): every ROLL then uses it. RESET TO INSTRUMENT goes back to the instrument's own. AS MADE leaves the track alone.</li>
     <li><b>Library:</b> LIBRARY keeps sets in this browser with a picture, the style and moods; click tags to find them, click a picture to open one.</li>
     <li><b>History:</b> the triangle right of REDO lists the last changes; click one to go back to just before it.</li>
-    <li><b>Per-track ports:</b> PER TRACK sends any track to its own MIDI port (the FM1 or the Digitone on USB) while the rest go to MIDI OUT.</li>
-    <li><b>Groove (LIVE tab):</b> MPC swing, LAID BACK, PUSHED, HUMAN, DRUNK or ACCENTS written into a track's timing and velocities; FLAT puts the timing straight again.</li>
-    <li><b>Call and response (LIVE tab):</b> one track answers another: the call's phrase comes back later, in its gaps, as an echo, a third up or down, upside down or an octave up.</li>
-    <li><b>Morph (LIVE tab):</b> MORPH glides every track (or one) to a stored scene over 2-32 bars, a share of the steps each bar. TEMPO GLIDE moves the tempo bar by bar, with Genvolve as the clock.</li>
-    <li><b>Seeds:</b> type any word or number in SEED and press NEW FROM SEED: a whole new set in the STYLE. The same word and STYLE always give the same set back, so write the good ones down.</li>
-    <li><b>Scale and chord lock:</b> the menu on the piano roll: SCALE ONLY gives rows only for the key's notes; CHORD TONES lights the current chord's notes and a click elsewhere takes the nearest one.</li>
+    <li><b>Per-track ports:</b> SETUP &gt; PER TRACK sends any track to its own MIDI port (the FM1 or the Digitone on USB) while the rest go to MIDI OUT.</li>
+    <li><b>Groove (VARY tab):</b> MPC swing, LAID BACK, PUSHED, HUMAN, DRUNK or ACCENTS written into a track's timing and velocities; FLAT puts the timing straight again.</li>
+    <li><b>Call and response (VARY tab):</b> one track answers another: the call's phrase comes back later, in its gaps, as an echo, a third up or down, upside down or an octave up.</li>
+    <li><b>Morph (VARY tab):</b> MORPH glides every track (or one) to a stored scene over 2-32 bars, a share of the steps each bar. TEMPO GLIDE moves the tempo bar by bar, with Genvolve as the clock.</li>
+    <li><b>Seeds:</b> type any word or number in SEED (next to NEW SET) and press NEW SET twice, or Enter: a whole new set in the SONG STYLE. The same word and SONG STYLE always give the same set back, so write the good ones down. Leave SEED empty for a random set.</li>
+    <li><b>Scale and chord rows:</b> the ROWS menu on the piano roll: SCALE ONLY gives rows only for the key's notes; CHORD TONES lights the current chord's notes and a click elsewhere takes the nearest one.</li>
     <li><b>Share:</b> SHARE makes a link that holds the whole set, to send to anyone (or yourself on another Mac); opening it keeps their own set for ?restore. SAVE AS .PAT gives the same set as a file for the handheld.</li>
     <li><b>Lanes under the piano roll:</b> VELOCITY and CHANCE: drag across the notes to draw them. CC LANE: a MIDI CC (74 at first) sent as each step starts, to map onto any knob in Ableton (Cmd+M); tick SEND, drag to draw, right-click takes a value off.</li>
-    <li><b>Variation (LIVE tab):</b> MUTATE changes the selected track (or all) a little, once, by the %; UNDO takes it back. AUTO FILL plays a fill on the last bar of every 2, 4, 8 or 16 bars. A/B keeps two versions of the whole set: B starts as a copy, flip between them while it plays.</li>
-    <li><b>A MIDI keyboard:</b> choose it at KEYS (top). PLAY sounds on the selected track. RECORD writes what you play into the selected track: while playing, on the nearest step; stopped, step by step from the selected step (hold keys for a chord on a POLY track; on a drum track the DRUM MAP note picks the lane). TRANSPOSE moves every note into the key you press, at the next bar line. SET KEY sets KEY. UNDO takes notes back.</li>
+    <li><b>VARY tab</b> (key V): one-off changes, each one UNDO step. TRANSFORM (reverse, shift, invert...) on the selected track. MUTATE changes the selected track (or all) a little, once, by the %. A/B keeps two versions of the whole set: B starts as a copy, flip between them while it plays.</li>
+    <li><b>A MIDI keyboard:</b> choose it at SETUP &gt; KEYS. PLAY sounds on the selected track. RECORD writes what you play into the selected track: while playing, on the nearest step; stopped, step by step from the selected step (hold keys for a chord on a POLY track; on a drum track the DRUM MAP note picks the lane). TRANSPOSE moves every note into the key you press, at the next bar line. SET KEY sets KEY. UNDO takes notes back.</li>
     <li><b>Into Ableton clips:</b> EXPORT MIDI (or the LOOP pill) writes exactly N bars as .mid files to drag into clip slots, or record live with Global Quantization at 1 Bar. WHAT: WHOLE SONG writes the arrangement as one long clip per track (or EXPORT SONG on the ARRANGE tab); EACH SCENE AS CLIPS writes a clip per track per stored scene for Session view. The panel has the steps.</li>
     <li><b>Ableton scene launch (ARRANGE tab):</b> pick a CHANNEL and each scene change also sends a note (scene 1 = FIRST NOTE, then up), a beat before the bar line. In Ableton set Global Quantization to 1 Bar, press Cmd+M, click a scene's launch button, press SEND NOTE for that scene, repeat, then Cmd+M again.</li>
     <li><b>Phone or tablet:</b> the page works with a finger: the grid and piano roll scroll sideways, tap a step to switch it, tap anything to see what it does. MIDI needs Chrome on Android, or Bluefy on an iPad or iPhone (Safari has no Web MIDI), and a USB MIDI cable or Bluetooth MIDI.</li>
     <li><b>Info box:</b> hover over anything and the box at the bottom of the page says what it does.</li>
     <li><b>Track buttons:</b> <b>M</b> mute, <b>S</b> solo, <b>L</b> lock (roll and evolve leave it alone), <b>&#10227;</b> roll a new pattern from its generator. Click the track name to select it.</li>
-    <li><b>Settings</b> below the grid are for the whole song, the selected track (TRACK, GENERATE, EVOLVE) and the selected step. Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>
-    <li><b>Keys:</b> Space play/stop (Genvolve clock), arrow keys move the selected step, Enter switches it, R rolls the track, 1-8 pick a track, Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z redo.</li>
-    <li>Everything is kept in this browser and comes back next time. SAVE writes a <i>.pat</i> the handheld can load as <i>seq4h.pat</i>, and OPEN reads one from it.</li>
+    <li><b>Settings</b> on the tabs are for the whole song (SONG), the selected track (TRACK: TRACK, GENERATE, EVOLVE) and the selected step (EDIT: STEP). Drag a fader or type a number and press Enter; menus open with a click. Double-click a fader's number to type it.</li>
+    <li><b>Keys:</b> Space play/stop (Genvolve clock), arrow keys move the selected step, Enter switches it, R rolls the track, 1-8 pick a track, E T V P A S M pick a tab, Cmd/Ctrl+Z undo, Cmd/Ctrl+Shift+Z redo.</li>
+    <li>Everything is kept in this browser and comes back next time. FILE &gt; SAVE writes a <i>.pat</i> the handheld can load as <i>seq4h.pat</i>, and OPEN reads one from it.</li>
   </ul>
 </section>
 

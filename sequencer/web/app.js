@@ -9,8 +9,10 @@ import { Clock } from './clock.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'genvolve.pat', PREF_KEY = 'genvolve.prefs', BOOT_KEY = 'genvolve.booting';
+// The tabs under the track grid (see setView). 'live' is PERFORM.
+const VIEWS = ['edit', 'track', 'vary', 'live', 'arrange', 'song', 'mod'];
 function readPrefs() {
-  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', seeds: [], trackOut: ['', '', '', '', '', '', '', ''], folded: [], cardsH: 0, view: 'edit' };
+  const p = { mode: 'ableton', sendClock: true, out: '', in: '', keysIn: '', keysMode: 'play', lane: 'vel', rollLock: 'all', seeds: [], trackOut: ['', '', '', '', '', '', '', ''], view: 'edit' };
   try {
     const v = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
     if (v && typeof v === 'object') {
@@ -24,9 +26,7 @@ function readPrefs() {
       if (['all', 'scale', 'chord'].includes(v.rollLock)) p.rollLock = v.rollLock;
       if (Array.isArray(v.trackOut)) p.trackOut = Array.from({ length: 8 }, (_, t) => (typeof v.trackOut[t] === 'string' ? v.trackOut[t] : ''));
       if (Array.isArray(v.seeds)) p.seeds = v.seeds.filter((x) => typeof x === 'string').slice(0, 12);
-      if (Number.isFinite(v.cardsH) && v.cardsH >= 0 && v.cardsH < 4000) p.cardsH = v.cardsH;
-      if (v.view === 'edit' || v.view === 'live' || v.view === 'arrange') p.view = v.view;
-      if (Array.isArray(v.folded)) p.folded = v.folded.filter((f) => f === 'editor' || f === 'cards');
+      if (VIEWS.includes(v.view)) p.view = v.view;
     }
   } catch (e) { /* unreadable: the defaults */ }
   return p;
@@ -104,41 +104,18 @@ function edit(fn, key = 0) {
   dirty = true;
 }
 
-// ---------------------------------------------------------------- folding
-// The piano roll / drum lanes ('editor') and the cards ('cards') hide on a
-// click of their triangle (keys E and C); the other then takes the room.
-function fold(part, on) {
-  const cls = 'folded-' + part;
-  const now = on === undefined ? !document.body.classList.contains(cls) : on;
-  document.body.classList.toggle(cls, now);
-  prefs.folded = ['editor', 'cards'].filter((f) => document.body.classList.contains('folded-' + f));
-  savePrefs();
-}
-
-// Drag the bar above the cards to share the room between the piano roll and
-// the cards (double-click: back to the usual split). Kept in the prefs.
-function setCardsHeight(px) {
-  if (px > 0) document.documentElement.style.setProperty('--cards-h', px + 'px');
-  else document.documentElement.style.removeProperty('--cards-h');
-}
-function wireSplit() {
-  const bar = $('cardsbar');
-  if (prefs.cardsH > 0) setCardsHeight(prefs.cardsH);
-  bar.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
-    e.preventDefault();
-    bar.setPointerCapture(e.pointerId);
-    const insp = $('inspector'), y0 = e.clientY, h0 = insp.getBoundingClientRect().height;
-    const main = document.querySelector('main').getBoundingClientRect().height;
-    const move = (ev) => {
-      prefs.cardsH = Math.round(Math.max(120, Math.min(main - 160, h0 + y0 - ev.clientY)));
-      setCardsHeight(prefs.cardsH);
-    };
-    const up = () => { bar.removeEventListener('pointermove', move); bar.removeEventListener('pointerup', up); savePrefs(); };
-    bar.addEventListener('pointermove', move);
-    bar.addEventListener('pointerup', up);
-  });
-  bar.addEventListener('dblclick', () => { prefs.cardsH = 0; setCardsHeight(0); savePrefs(); });
+// ---------------------------------------------------------------- menus
+// SETUP and FILE in the bar open a small menu under the button; a click
+// anywhere else (or Escape) closes it.
+function wireMenus() {
+  const menus = [['setupbtn', 'setupmenu'], ['filebtn', 'filemenu']];
+  const closeAll = (but) => menus.forEach(([b, m]) => { if (m !== but) { $(m).hidden = true; $(b).classList.remove('on'); } });
+  for (const [b, m] of menus) {
+    $(b).onclick = () => { const open = $(m).hidden; closeAll(); $(m).hidden = !open; $(b).classList.toggle('on', open); };
+    $(m).addEventListener('click', (e) => { if (e.target.tagName === 'BUTTON') closeAll(); });
+  }
+  document.addEventListener('pointerdown', (e) => { if (!e.target.closest('.menuwrap')) closeAll(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeAll(); });
 }
 
 // ---------------------------------------------------------------- MIDI ports
@@ -448,7 +425,7 @@ const HELP = {
   HARM_BARS: 'How many bars each chord of the progression lasts.',
   REALIGN: 'Every this many bars, tracks of different lengths or rates jump back to their step 1 together.',
   ROLE: 'What this track plays. DRUMS: the genre\'s kit. PERC: shaker, congas, rim and bell around it. BASS, KEYS (chords in the genre\'s rhythm), STAB (short chord hits), PADS (held chords), ARP, SYNTH (a looping riff), LEAD (a melody) or TEXTURE (rare soft notes). With STYLE it picks the generator, register, rhythm, note lengths, chords and evolution, and makes a new pattern. AS MADE leaves the track as it is.',
-  RSTYLE: 'The genre of this track\'s INSTRUMENT, e.g. BASS in FUNK, PADS in AMBIENT, KEYS in REGGAE. Each track can have its own genre. Tempo and key stay the song\'s (pick the song STYLE above for the genre\'s own tempo and key).',
+  RSTYLE: 'The genre of this track\'s INSTRUMENT, e.g. BASS in FUNK, PADS in AMBIENT, KEYS in REGGAE. Each track can have its own genre. Tempo and key stay the song\'s (pick SONG STYLE above for the genre\'s own tempo and key).',
   TYPE: 'NOTES: one note (or chord) per step, edited in the piano roll. DRUMS: eight lanes of hits, edited in the drum lanes.',
   CHANNEL: 'The MIDI channel this track sends on. Set the Ableton track\'s MIDI From channel to match.',
   LENGTH: 'Steps in the pattern (1-32). Different lengths drift against each other.',
@@ -507,21 +484,25 @@ const BUTTON_HELP = {
   'APPLY': 'Apply the transform to the track.',
   'SET ANCHOR': 'Remember this pattern: evolution is pulled back towards it (PULL TO ANCHOR).',
   'CLEAR': 'Forget the anchor.',
-  'NEW PATTERN': 'Make another pattern for this INSTRUMENT and STYLE, with the instrument\'s own generator (it undoes changes made under GENERATE).',
+  'RESET TO INSTRUMENT': 'A new pattern for this INSTRUMENT and INSTRUMENT STYLE, with the instrument\'s own generator: it undoes changes made under GENERATE (the * goes). On an AS MADE track it rolls a new pattern.',
   'SEND ONCE': 'Send this destination\'s CC once, now. In Ableton: press MIDI Map mode (Cmd+M), click the knob to move, then click SEND ONCE; Ableton learns it.',
 };
 
 function reroll() { core.x.gv_reapply_role(core.x.gv_sel_track()); }
 
-// ---------------------------------------------------------------- LIVE and ARRANGE
-// The area under the track grid shows NOTES (piano roll / drum lanes), LIVE
-// or ARRANGE (tabs, keys N, L, A).
+// ---------------------------------------------------------------- tabs
+// The track grid always shows; under it one tab at a time: EDIT (piano roll
+// or drum lanes + the STEP card), TRACK (TRACK, GENERATE, EVOLVE cards), VARY
+// (one-off changes + TRANSFORM), PERFORM ('live'), ARRANGE, SONG, MOD. Keys
+// E T V P A S M. Each card says which tab it is on (CARDS[].tab).
+const VIEW_SECTIONS = { live: 'live', vary: 'vary', arrange: 'arrange' };
 let view = 'edit';
 function setView(v) {
+  if (!VIEWS.includes(v)) v = 'edit';
   view = v;
-  document.querySelectorAll('.etabs [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
-  $('live').hidden = v !== 'live';
-  $('arrange').hidden = v !== 'arrange';
+  document.body.dataset.view = v;
+  document.querySelectorAll('#tabs [data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === v));
+  for (const id of ['live', 'vary', 'arrange']) $(id).hidden = VIEW_SECTIONS[v] !== id;
   if (v === 'edit') { rollTrack = -1; showDrums = -2; } else $('editor').scrollTop = 0;
   prefs.view = v; savePrefs();
 }
@@ -550,12 +531,10 @@ function buildLive() {
   for (let t = 0; t < TRACKS; t++) {
     const d = document.createElement('div');
     d.className = 'strip';
-    d.innerHTML = `<span class="sname"></span><button class="m" data-help="Mute this track.">M</button><button class="s" data-help="Solo this track.">S</button>` +
+    d.innerHTML = `<span class="sname" data-help="Mute and solo are the M and S on the track grid above."></span>` +
       `<label class="dens" data-help="DENSITY: left plays fewer of the notes (beats 1 and 3 stay longest), right adds softer ghost notes and hits. The pattern itself is not changed; double-click for 0."><span>THIN</span><input type="range" min="-100" max="100" step="5"><span>BUSY</span><em></em></label>` +
       `<button class="fill" data-help="FILL while held: a drum track rolls the snare up and plays every hat; a note track plays every step and lifts the last beat. Let go and it goes straight back. Shift-click keeps it on.">FILL</button>`;
-    const [name, m, so, dens, fill] = d.children;
-    m.onclick = () => edit(() => core.x.gv_mute_toggle(t));
-    so.onclick = () => edit(() => core.x.gv_solo_toggle(t));
+    const [name, dens, fill] = d.children;
     const range = dens.querySelector('input');
     range.oninput = () => { core.x.gv_set_density(t, Number(range.value)); dirty = true; };
     dens.ondblclick = () => { core.x.gv_set_density(t, 0); dirty = true; };
@@ -570,7 +549,7 @@ function buildLive() {
     fill.onpointerup = release;
     fill.onpointercancel = release;
     st.appendChild(d);
-    stripEls.push({ d, name, m, so, range, em: dens.querySelector('em'), fill });
+    stripEls.push({ d, name, range, em: dens.querySelector('em'), fill });
   }
   $('quant').onchange = () => { core.x.gv_set_quant(Number($('quant').value)); dirty = true; };
   // VARIATION: MUTATE, AUTO FILL, A/B
@@ -691,9 +670,7 @@ function drawLive() {
   setTxt($('lvstate'), q >= 0 && sw ? `SCENE ${q + 1} IN ${Math.floor(sw / 16)} BAR${Math.floor(sw / 16) === 1 ? '' : 'S'} ${sw % 16} BEAT${sw % 16 === 1 ? '' : 'S'}`
     : q >= 0 ? `SCENE ${q + 1} WAITING FOR PLAY` : now >= 0 ? `PLAYING SCENE ${now + 1}` : '');
   stripEls.forEach((e, t) => {
-    setTxt(e.name, `T${t + 1} ${core.trackName(t)}`);
-    setCls(e.m, 'm' + (x.gv_mute(t) ? ' on' : ''));
-    setCls(e.so, 's' + (x.gv_solo(t) ? ' on' : ''));
+    setTxt(e.name, `T${t + 1} ${core.trackName(t)}${x.gv_mute(t) ? ' (MUTED)' : x.gv_audible(t) ? '' : ' (SOLO ELSEWHERE)'}`);
     const dv = x.gv_density(t);
     if (document.activeElement !== e.range && e.range.value !== String(dv)) e.range.value = String(dv);
     setTxt(e.em, dv > 0 ? '+' + dv : String(dv));
@@ -995,18 +972,18 @@ function wireInfo() {
 // menu, or a tick box, made from what the core says about it (kind, range,
 // name), so new settings in genvolve_web.c only need a place here.
 const CARDS = [
-  { title: 'SONG', items: ['BPM', 'SWING', 'SCALE', 'ROOT', 'KEYMODE', ['SNAP NOTES INTO KEY', () => core.x.gv_snap_now()],
+  { title: 'SONG', tab: 'song', items: ['BPM', 'SWING', 'SCALE', 'ROOT', 'KEYMODE', ['SNAP NOTES INTO KEY', () => core.x.gv_snap_now()],
     'HARM', 'HARM_BARS', 'REALIGN', ['REALIGN NOW', () => core.x.gv_realign_now()]] },
-  { title: 'TRACK', track: true, items: ['ROLE', 'RSTYLE', ['NEW PATTERN', reroll], 'TYPE', 'CHANNEL', 'LENGTH', 'RATE', 'VOICES', 'FOLLOW', 'CHORD', 'SWELL', 'SWELL_DEPTH', 'REST',
-    'SHUFFLE', 'OFFGRID', '-PATTERN SLOTS', 'SLOTS', 'CHAIN', 'CHAIN_BARS', 'MORPH'] },
-  { title: 'GENERATE', track: true, items: ['GEN', 'P0', 'P1', 'P2', 'P3', 'BASE', 'SPAN', 'BUSY', 'ELANE', 'EHITS', 'EROT',
-    ['ROLL NEW PATTERN', () => core.x.gv_roll(core.x.gv_sel_track())],
-    '-TRANSFORM', 'XFORM', 'XAMT', ['APPLY', () => core.x.gv_transform()]] },
-  { title: 'EVOLVE', track: true, items: ['EVERY', 'AMOUNT', 'EVO0', 'EVO1', 'EVO2', 'EVO3', 'EVO4', 'EVO5', 'EVO6', 'EVO7', 'MINHITS', 'MAXHITS',
+  { title: 'TRACK', tab: 'track', track: true, items: ['ROLE', 'RSTYLE', ['RESET TO INSTRUMENT', reroll], 'TYPE', 'CHANNEL', 'LENGTH', 'RATE', 'VOICES', 'FOLLOW', 'CHORD', 'SWELL', 'SWELL_DEPTH', 'REST',
+    '-FEEL', 'SHUFFLE', 'OFFGRID', '-PATTERN SLOTS', 'SLOTS', 'CHAIN', 'CHAIN_BARS', 'MORPH'] },
+  { title: 'GENERATE', tab: 'track', track: true, items: ['GEN', 'P0', 'P1', 'P2', 'P3', 'BASE', 'SPAN', 'BUSY', 'ELANE', 'EHITS', 'EROT',
+    ['ROLL NEW PATTERN', () => core.x.gv_roll(core.x.gv_sel_track())]] },
+  { title: 'TRANSFORM', tab: 'vary', track: true, items: ['XFORM', 'XAMT', ['APPLY', () => core.x.gv_transform()]] },
+  { title: 'EVOLVE', tab: 'track', track: true, items: ['EVERY', 'AMOUNT', 'EVO0', 'EVO1', 'EVO2', 'EVO3', 'EVO4', 'EVO5', 'EVO6', 'EVO7', 'MINHITS', 'MAXHITS',
     '-ANCHOR', ['SET ANCHOR', () => core.x.gv_anchor(1)], ['CLEAR', () => core.x.gv_anchor(0)], 'PULL'] },
-  { title: 'STEP', step: true, items: ['ON', 'NOTE', 'VEL', 'GATE', 'HOLD', 'NUDGE', 'PROB', 'LOCK', 'SCHORD', 'RATCHET', 'COND',
+  { title: 'STEP', tab: 'edit', step: true, items: ['ON', 'NOTE', 'VEL', 'GATE', 'HOLD', 'NUDGE', 'PROB', 'LOCK', 'SCHORD', 'RATCHET', 'COND',
     'DLANE', 'DVEL', 'DPROB', 'DRAT', 'DCOND'] },
-  { title: 'MOD', items: ['MOD_ON', 'MODMETER', '-LFO', 'LFO', 'LWAVE', 'LSYNC', 'LRATE', 'LPHASE', 'LHOLD', 'LSTOPHOLD',
+  { title: 'MOD', tab: 'mod', items: ['MOD_ON', 'MODMETER', '-LFO', 'LFO', 'LWAVE', 'LSYNC', 'LRATE', 'LPHASE', 'LHOLD', 'LSTOPHOLD',
     '-DESTINATION', 'DEST', 'DON', 'DLFO', 'DTO', 'DCC', 'DLO', 'DHI', 'DINV',
     ['SEND ONCE', () => { const n = core.x.gv_mod_send_once(); say(n ? 'SENT: NOW CLICK THE CONTROL IN ABLETON\'S MIDI MAP MODE' : 'NOTHING SENT'); }]] },
 ];
@@ -1052,6 +1029,7 @@ function buildInspector() {
   for (const card of CARDS) {
     const d = document.createElement('div');
     d.className = 'card';
+    d.dataset.tab = card.tab;
     d.innerHTML = `<h2>${card.title} <span class="trk"></span></h2>`;
     card.head = d.querySelector('.trk');
     let btns = null;
@@ -1470,10 +1448,11 @@ function wire() {
   for (let k = 0; k < 3; k++) $('drummap').add(new Option(core.str(core.x.gv_drum_map_name(k)), String(k)));
   $('drummap').add(new Option('CHANGED', '-1'));
   $('drummap').onchange = (e) => { if (e.target.value !== '-1') edit(() => core.x.gv_set_drum_map(Number(e.target.value))); };
-  $('style').onchange = (e) => { core.x.gv_set_style(Number(e.target.value)); dirty = true; say('NOW PRESS NEW FROM STYLE'); };
+  $('style').onchange = (e) => { core.x.gv_set_style(Number(e.target.value)); dirty = true; say('NOW PRESS NEW SET'); };
   $('newstyle').onclick = () => {
-    if (!confirmTwice('newstyle', 'CLICK AGAIN TO REPLACE THE TRACKS (UNDO BRINGS THEM BACK)')) return;
-    edit(() => core.x.gv_new_from_style());
+    const w = $('seed').value.trim();
+    if (!confirmTwice('newstyle', w ? `CLICK AGAIN FOR A NEW SET FROM SEED ${w.toUpperCase()} (UNDO BRINGS THE OLD ONE BACK)` : 'CLICK AGAIN TO REPLACE THE TRACKS (UNDO BRINGS THEM BACK)')) return;
+    if (w) seedGo(); else edit(() => core.x.gv_new_from_style());
   };
   const fillSeeds = () => { $('seeds').innerHTML = ''; for (const w of prefs.seeds) $('seeds').appendChild(new Option(w)); };
   fillSeeds();
@@ -1487,7 +1466,6 @@ function wire() {
     fillSeeds();
     say(`NEW ${core.styles()[core.x.gv_style()] || ""} SET FROM SEED ${w}: THE SAME SEED AND STYLE ALWAYS GIVE IT AGAIN`);
   };
-  $('seedgo').onclick = seedGo;
   $('seed').onkeydown = (e) => { if (e.key === 'Enter') seedGo(); };
   $('undo').onclick = () => edit(() => core.x.gv_undo());
   $('redo').onclick = () => edit(() => core.x.gv_redo());
@@ -1570,15 +1548,13 @@ function wire() {
     else if (e.key === 'Enter') { e.preventDefault(); stepClick(t, i, false); }
     else if (e.key === 'r' || e.key === 'R') edit(() => x.gv_roll(t));
     else if (e.key >= '1' && e.key <= '8') x.gv_select(Number(e.key) - 1, Math.min(i, x.gv_len(Number(e.key) - 1) - 1), x.gv_sel_lane());
-    else if (e.key === 'e' || e.key === 'E') fold('editor');
-    else if (e.key === 'n' || e.key === 'N') setView('edit');
-    else if (e.key === 'l' || e.key === 'L') setView('live');
-    else if (e.key === 'a' || e.key === 'A') setView('arrange');
-    else if (e.key === 'c' || e.key === 'C') fold('cards');
+    else if (TAB_KEYS[e.key.toLowerCase()]) setView(TAB_KEYS[e.key.toLowerCase()]);
     else if (e.key === 'Escape') $('help').hidden = true;
   });
 }
 
+// E T V P A S M pick a tab (N and L still work for EDIT and PERFORM).
+const TAB_KEYS = { e: 'edit', n: 'edit', t: 'track', v: 'vary', p: 'live', l: 'live', a: 'arrange', s: 'song', m: 'mod' };
 const armed = {};
 function confirmTwice(id, text) {
   const now = performance.now();
@@ -1617,13 +1593,11 @@ async function main() {
   clock.sendClock = prefs.sendClock;
   clock.mode = prefs.mode;
   clock.applySync();
-  for (const f of prefs.folded) fold(f, true);
-  wireSplit();
-  document.querySelectorAll('.fold').forEach((b) => { b.onclick = () => fold(b.dataset.fold); });
+  wireMenus();
   buildGrid();
   buildLive();
   buildArrange();
-  document.querySelectorAll('.etabs [data-view]').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
+  document.querySelectorAll('#tabs [data-view]').forEach((b) => { b.onclick = () => setView(b.dataset.view); });
   setView(prefs.view);
   buildInspector();
   buildRoll();
@@ -1644,7 +1618,7 @@ async function main() {
     guard('header', () => drawHeader(now));
     guard('grid', drawGrid);
     guard('piano roll', drawRoll);
-    if (view === 'live') guard('live', drawLive);
+    if (view === 'live' || view === 'vary') guard('live', drawLive);
     if (view === 'arrange') guard('arrange', drawArrange);
     guard('track card', drawInspector);
     if (routed) guard('ports', routeOutputs);   // a track's channel may have changed
