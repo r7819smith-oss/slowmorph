@@ -2565,6 +2565,23 @@ with the label column position: sticky, and the cards go to one column.
 Taps reach the existing click handlers; the lane and fader drags already
 use pointer events with touch-action: none.
 
+W37. GENERATE keeps your generator on an INSTRUMENT track (PR 75, Roy's
+    report 2026-11-30): select T2, TRACK INSTRUMENT BASS, STYLE FUNK. Under
+    GENERATE pick another GENERATOR (e.g. TURING): the grid label shows
+    BASS/FUNK* and the info line says OWN GENERATOR. Press ROLL NEW PATTERN
+    (or R, or the grid's roll button) a few times: the generator stays
+    TURING. TRACK > NEW PATTERN: back to the funk bass generator, no *.
+    Save, reload the page: the * is still there.
+
+Why (PR 75): ROLL on an INSTRUMENT track redid the whole recipe
+(style_role_apply), which writes the instrument's generator, range, BUSY
+and Euclid lanes back, so changes under GENERATE were lost on the next
+roll. Now changing GENERATOR, its settings, LOWEST NOTE, RANGE, BUSY or a
+Euclid lane on an INSTRUMENT track sets OWN GENERATOR (GOWN in
+genvolve_web.c, saved as a 4th field `1` on the `wr` line); ROLL then uses
+gen_roll with those settings. TRACK > NEW PATTERN, or picking an
+INSTRUMENT or STYLE, goes back to the recipe and clears it.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

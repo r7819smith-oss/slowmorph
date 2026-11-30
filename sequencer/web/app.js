@@ -375,7 +375,7 @@ function drawGrid() {
   for (let t = 0; t < TRACKS; t++) {
     const len = x.gv_len(t), ph = x.gv_playhead(t), drums = x.gv_type(t) === 1, lab = gridLabels[t];
     setTxt(lab.children[0], 'T' + (t + 1));
-    const role = x.gv_role(t), roleTxt = role ? `${core.str(x.gv_role_name(role))}/${styleNames[x.gv_role_style(t)] || ''} ` : '';
+    const role = x.gv_role(t), roleTxt = role ? `${core.str(x.gv_role_name(role))}/${styleNames[x.gv_role_style(t)] || ''}${x.gv_role_own(t) ? '*' : ''} ` : '';
     setTxt(lab.children[1], `CH${x.gv_channel(t) + 1} ${roleTxt}${core.trackName(t)}${x.gv_resting(t) ? ' REST' : ''}`);
     setCls(lab.children[1], 'tg' + (x.gv_evolving(t) ? ' evo' : ''));
     setCls(lab, 'tlabel' + (t === st ? ' sel' : ''));
@@ -503,11 +503,11 @@ const HELP = {
 const BUTTON_HELP = {
   'SNAP NOTES INTO KEY': 'Move every note into the current scale now.',
   'REALIGN NOW': 'Every track back to its step 1 now.',
-  'ROLL NEW PATTERN': 'A new pattern from the generator (key R). UNDO takes it back.',
+  'ROLL NEW PATTERN': 'A new pattern from the generator set here (key R). On an INSTRUMENT track, changing these settings makes them the track\'s own (a * after its name on the grid), so ROLL keeps them. UNDO takes it back.',
   'APPLY': 'Apply the transform to the track.',
   'SET ANCHOR': 'Remember this pattern: evolution is pulled back towards it (PULL TO ANCHOR).',
   'CLEAR': 'Forget the anchor.',
-  'NEW PATTERN': 'Make another pattern for this INSTRUMENT and STYLE.',
+  'NEW PATTERN': 'Make another pattern for this INSTRUMENT and STYLE, with the instrument\'s own generator (it undoes changes made under GENERATE).',
   'SEND ONCE': 'Send this destination\'s CC once, now. In Ableton: press MIDI Map mode (Cmd+M), click the knob to move, then click SEND ONCE; Ableton learns it.',
 };
 
