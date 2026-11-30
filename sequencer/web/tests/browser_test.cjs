@@ -197,6 +197,7 @@ const fakeMidi = () => {
   await page.keyboard.press('a');
   ok(await page.$eval('#arron', (b) => b.textContent) === 'ARRANGE OFF' && await page.$eval('#arrpill', (p) => p.hidden), 'ARRANGE starts OFF, no header pill');
   await page.click('#arron');
+  await page.waitForTimeout(100);
   ok(await page.evaluate(() => window.genvolve.core.x.gv_arr_on() === 1) && !(await page.$eval('#arrpill', (p) => p.hidden)), 'ARRANGE ON: the header says so');
   await page.click('#arron');
   ok(await page.evaluate(() => window.genvolve.core.x.gv_arr_on() === 0), 'and OFF again');

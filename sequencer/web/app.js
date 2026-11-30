@@ -681,7 +681,7 @@ function drawLive() {
 
 let arrSig = '';
 function buildArrange() {
-  $('arron').onclick = () => edit(() => { core.x.gv_arr_set_on(core.x.gv_arr_on() ? 0 : 1); say(core.x.gv_arr_on() ? 'ARRANGE ON: START PLAYS THE SECTIONS' : 'ARRANGE OFF: SCENES ARE YOURS TO PLAY'); });
+  $('arron').onclick = () => { edit(() => { core.x.gv_arr_set_on(core.x.gv_arr_on() ? 0 : 1); say(core.x.gv_arr_on() ? 'ARRANGE ON: START PLAYS THE SECTIONS' : 'ARRANGE OFF: SCENES ARE YOURS TO PLAY'); }); drawArrSwitch(); };
   $('arrpill').onclick = () => setView('arrange');
   $('arrend').onchange = () => edit(() => core.x.gv_arr_set_end(Number($('arrend').value)));
   $('arradd').onclick = () => edit(() => core.x.gv_arr_insert(core.x.gv_arr_n()));
