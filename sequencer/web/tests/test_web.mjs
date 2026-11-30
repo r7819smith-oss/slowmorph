@@ -406,6 +406,35 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(core.save() !== before, 'NEW PATTERN on AS MADE rolls a new pattern');
 }
 
+// TRACK INSTRUMENT then GENERATE: ROLL keeps the generator picked under GENERATE
+{
+  const core = await loadCore(wasm);
+  const x = core.x, styles = core.styles();
+  x.gv_select(1, 0, 0);
+  core.set(P.ROLE, 2);                       // BASS
+  core.set(P.RSTYLE, styles.indexOf('FUNK'));
+  const made = core.param(P.GEN).value;
+  ok(!x.gv_role_own(1), 'a fresh INSTRUMENT uses its own generator');
+  const other = made === 1 ? 2 : 1;
+  core.set(P.GEN, other);
+  ok(x.gv_role_own(1), 'changing GENERATOR makes it the track\'s own');
+  x.gv_roll(1);
+  ok(core.param(P.GEN).value === other, `ROLL keeps the GENERATE choice (${core.param(P.GEN).value}, wanted ${other})`);
+  ok(x.gv_role(1) === 2, 'the track is still BASS');
+  const text = core.save();
+  ok(/^wr 1 2 \d+ 1$/m.test(text), 'own generator saved on the wr line');
+  const c2 = await loadCore(wasm);
+  ok(c2.load(text) && c2.x.gv_role_own(1), 'own generator loads back');
+  x.gv_reapply_role(1);
+  ok(core.param(P.GEN).value === made && !x.gv_role_own(1), 'TRACK > NEW PATTERN goes back to the instrument\'s generator');
+  // drums: BUSY under GENERATE survives ROLL
+  x.gv_select(2, 0, 0);
+  core.set(P.ROLE, 1);                       // DRUMS
+  core.set(P.BUSY, 90);
+  x.gv_roll(2);
+  ok(core.param(P.BUSY).value === 90, 'ROLL keeps BUSY on a DRUMS instrument');
+}
+
 // loop length and MIDI export
 {
   const core = await loadCore(wasm), spare = await loadCore(wasm), x = core.x;

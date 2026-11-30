@@ -60,6 +60,11 @@ static char LABEL[32], VAL[32], TXT[64];
 
 /* INSTRUMENT + STYLE per track (see apply_role) */
 static uint8_t ROLE[SEQ_TRACKS], RSTYLE[SEQ_TRACKS];
+/* OWN GENERATOR: set when GENERATE settings are changed on an INSTRUMENT
+ * track, so ROLL uses them instead of redoing the instrument's recipe (which
+ * would put its own generator back). TRACK > NEW PATTERN, or picking an
+ * INSTRUMENT or STYLE, goes back to the recipe. Saved as a 4th field of wr. */
+static uint8_t GOWN[SEQ_TRACKS];
 
 
 static void say(const char *m) { snprintf(U.msg, sizeof U.msg, "%s", m); }
@@ -82,6 +87,7 @@ EXPORT void gv_init(void) {
     hist_clear(&H);
     memset(&U, 0, sizeof U);
     memset(ROLE, 0, sizeof ROLE);
+    memset(GOWN, 0, sizeof GOWN);
     memset(RSTYLE, 0, sizeof RSTYLE);
     U.xf_amt = 1;
 }
@@ -258,7 +264,7 @@ static void apply_role(int t);
 static void roll(int t) {
     U.track = t;
     if (S.track[t].locked) { say_locked(); return; }
-    if (ROLE[t]) { apply_role(t); return; }   /* an INSTRUMENT track: a new pattern in its recipe */
+    if (ROLE[t] && !GOWN[t]) { apply_role(t); return; }   /* an INSTRUMENT track: a new pattern in its recipe */
     if (!is_drums(t) && S.track[t].gen.type == GEN_NONE) { say("NO GENERATOR: PICK ONE UNDER GENERATE"); return; }
     remember("ROLL");
     gen_roll(&S, t);
@@ -294,6 +300,7 @@ EXPORT void gv_new_from_style(void) {
     for (int t = 0; t < SEQ_TRACKS; t++) {
         if (S.track[t].locked) continue;
         ROLE[t] = ROLE_ASIS;
+        GOWN[t] = 0;
         RSTYLE[t] = (uint8_t)S.style;
         if (!extra[t]) continue;
         int rs, role = style_extra_role(S.style, k[t], &rs);
@@ -323,6 +330,7 @@ EXPORT void gv_new_from_seed(uint32_t seed) {
         S.track[t].mute = mute;
         S.track[t].solo = solo;
         ROLE[t] = ROLE_ASIS;
+        GOWN[t] = 0;
     }
     S.rng = x;
     for (int t = 0; t < SEQ_TRACKS; t++) {
@@ -341,14 +349,17 @@ static void apply_role(int t) {
     if (S.track[t].locked) { say_locked(); return; }
     U.track = t;
     remember("INSTRUMENT");
+    GOWN[t] = 0;
     style_role_apply(&S, t, sty, role);
     snprintf(U.msg, sizeof U.msg, "T%d: %s IN %s STYLE", t + 1, style_role_name(role), style_name(sty));
 }
-/* NEW PATTERN: another one for the role and style (or a plain roll when AS MADE). */
+/* NEW PATTERN: another one for the role and style, back to its own generator
+ * even after GENERATE changes (or a plain roll when AS MADE). */
 EXPORT void gv_reapply_role(int t) {
     if (t < 0 || t >= SEQ_TRACKS) return;
-    roll(t);
+    if (ROLE[t]) apply_role(t); else roll(t);
 }
+EXPORT int gv_role_own(int t) { return t >= 0 && t < SEQ_TRACKS && ROLE[t] && GOWN[t]; }
 EXPORT void gv_audition_note(int t, int note) {
     if (t >= 0 && t < SEQ_TRACKS && note >= 0 && note < 128) seq_audition(&S, S.track[t].channel, note, 100);
 }
@@ -864,6 +875,11 @@ static void set(int id, int v) {
     meta(id);
     v = clampi(v, P_MIN, P_MAX);
     int d = v - get(id);
+    if (d && ROLE[t] && !GOWN[t] && !tr->locked &&
+        ((id >= P_GEN && id <= P_SPAN) || id == P_BUSY || id == P_EHITS || id == P_EROT)) {
+        GOWN[t] = 1;   /* ROLL now uses these GENERATE settings */
+        snprintf(U.msg, sizeof U.msg, "T%d OWN GENERATOR: TRACK > NEW PATTERN GOES BACK", t + 1);
+    }
     switch (id) {
     case P_BPM: s->bpm = v; break;
     case P_SWING: s->swing = v; break;
@@ -1149,7 +1165,7 @@ EXPORT const char *gv_save(void) {
     FILE *f = open_memstream(&SAVED, &SAVED_N);
     if (!f) return "";
     seq_save(&S, f);
-    for (int t = 0; t < SEQ_TRACKS; t++) if (ROLE[t]) fprintf(f, "wr %d %d %d\n", t, ROLE[t], RSTYLE[t]);
+    for (int t = 0; t < SEQ_TRACKS; t++) if (ROLE[t]) fprintf(f, GOWN[t] ? "wr %d %d %d 1\n" : "wr %d %d %d\n", t, ROLE[t], RSTYLE[t]);
     fclose(f);
     return SAVED;
 }
@@ -1183,12 +1199,14 @@ static int load_text(int n, int keep_hist) {
     if (!keep_hist) hist_clear(&H);
     else snprintf(U.what, sizeof U.what, "A/B");
     memset(ROLE, 0, sizeof ROLE);
+    memset(GOWN, 0, sizeof GOWN);
     for (int t = 0; t < SEQ_TRACKS; t++) RSTYLE[t] = (uint8_t)S.style;
     for (const char *p = INBUF; p && *p; p = strchr(p, '\n') ? strchr(p, '\n') + 1 : NULL) {
-        int t, r, st;
-        if (sscanf(p, "wr %d %d %d", &t, &r, &st) == 3 && t >= 0 && t < SEQ_TRACKS && r >= 0 && r < ROLE_COUNT && st >= 0 && st < STYLE_COUNT) {
+        int t, r, st, own = 0;
+        if (sscanf(p, "wr %d %d %d %d", &t, &r, &st, &own) >= 3 && t >= 0 && t < SEQ_TRACKS && r >= 0 && r < ROLE_COUNT && st >= 0 && st < STYLE_COUNT) {
             ROLE[t] = (uint8_t)r;
             RSTYLE[t] = (uint8_t)st;
+            GOWN[t] = r && own == 1;
         }
     }
     return 0;
