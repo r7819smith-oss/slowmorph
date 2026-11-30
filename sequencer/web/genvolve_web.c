@@ -1066,12 +1066,29 @@ EXPORT int gv_scene_tracks(int k) { return live_scene_tracks(&S, k); }
 EXPORT void gv_scene_store(int k) {
     snprintf(U.what, sizeof U.what, "STORE SCENE %d", k + 1);
     live_scene_store(&S, k);
-    snprintf(U.msg, sizeof U.msg, "SCENE %d STORED: SLOT %d OF EVERY TRACK", k + 1, k + 1);
+    if (S.arr.scene[k].custom) snprintf(U.msg, sizeof U.msg, "SCENE %d STORED: EACH PLAYING TRACK INTO ITS SLOT", k + 1);
+    else snprintf(U.msg, sizeof U.msg, "SCENE %d STORED: SLOT %d OF EVERY TRACK", k + 1, k + 1);
 }
 EXPORT int gv_scene_queue(int k) {
     snprintf(U.what, sizeof U.what, "SCENE %d", k + 1);
     return live_queue_scene(&S, k);
 }
+/* The scene table on the ARRANGE tab: which tracks play in scene k, and
+ * which of their slots (live.h). */
+EXPORT int gv_scene_custom(int k) { return k >= 0 && k < LIVE_SCENES && S.arr.scene[k].custom; }
+EXPORT int gv_scene_on(int k, int t) { return live_scene_on(&S, k, t); }
+EXPORT int gv_scene_slot(int k, int t) { return live_scene_slot(&S, k, t); }
+EXPORT void gv_scene_set(int k, int t, int on, int slot) {
+    snprintf(U.what, sizeof U.what, "SCENE %d TABLE", k + 1);
+    live_scene_set(&S, k, t, on, slot);
+}
+EXPORT void gv_scene_reset(int k) {
+    snprintf(U.what, sizeof U.what, "SCENE %d TABLE", k + 1);
+    live_scene_reset(&S, k);
+    snprintf(U.msg, sizeof U.msg, "SCENE %d: SLOT %d OF EVERY TRACK AGAIN", k + 1, k + 1);
+}
+EXPORT int gv_track_slot_used(int t, int k) { return t >= 0 && t < SEQ_TRACKS && k >= 0 && k < SEQ_SLOTS && S.track[t].slot[k].used; }
+EXPORT const char *gv_track_slot_name(int t, int k) { TXT[0] = 0; if (t >= 0 && t < SEQ_TRACKS && k >= 0 && k < SEQ_SLOTS) seq_slot_name(&S, t, k, TXT); return TXT; }
 EXPORT int gv_scene_now(void) { return S.live.scene; }
 EXPORT int gv_scene_queued(void) { return S.live.scene_q; }
 /* Bars and beats until the next switch bar, as bars * 16 + beats; 0 if none. */

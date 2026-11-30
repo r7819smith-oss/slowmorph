@@ -2606,6 +2606,26 @@ menu is labelled ROWS. Cards carry `tab` in CARDS (app.js) and
 body[data-view] CSS shows them; drawLive also runs on VARY (A/B, MORPH
 state). Chain MORPH's on-screen label was already CHANGE BY, so no clash.
 
+W39. Scene table and ARRANGE switch (PR 77, Roy 2026-11-30): ARRANGE tab.
+    The big ARRANGE OFF button: click, it turns green ARRANGE ON and the
+    header shows an ARRANGE ON pill; click again: off, the pill goes.
+    SCENES table: a column per scene, a row per track. Save T1 into slot 3
+    (TRACK tab, PATTERN SLOTS). In SCENE 2 pick 3 for T1 and click T2's ON
+    so it says OFF. PERFORM: play scene 2: T1 plays slot 3, T2 is muted (its
+    M lights on the grid). Change any cell of SCENE 1 and play it: T2 comes
+    back (a scene nobody edited leaves mutes alone). RESET under SCENE 2 puts it back to slot 2 of every track.
+    Save and reload: the table is kept. Handheld: loads the same file and
+    plays the scenes the same way (it has no table to edit).
+
+How (PR 77): Arrange.scene[k] is a SceneMap {custom, on bitmask, slot[8]}
+in engine.h, song data, saved as `sm K ON S1..S8` (older versions skip
+it). custom 0 = the old rule (slot k of every track that has it, the rest
+keep playing, mutes untouched). custom 1: live_scene_recall mutes OFF
+tracks, unmutes ON ones and recalls slot[t]; live_scene_store stores each
+ON track into its slot[t]. live_scene_set/reset/on/slot in live.c. Mute is
+the per-scene on/off (Roy asked for mute/solo per scene: OFF = muted
+covers it; solo is not stored per scene).
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

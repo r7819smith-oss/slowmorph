@@ -406,6 +406,26 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(core.save() !== before, 'NEW PATTERN on AS MADE rolls a new pattern');
 }
 
+// scene table: per scene, tracks ON/OFF and which slot; saved as sm lines
+{
+  const core = await loadCore(wasm);
+  const x = core.x;
+  x.gv_select(0, 0, 0);
+  x.gv_slot_save(2);                          // T1 slot 3
+  ok(!x.gv_scene_custom(1) && x.gv_scene_slot(1, 0) === 1 && x.gv_scene_on(1, 4), 'scene 2 starts as slot 2 of every track');
+  x.gv_scene_set(1, 0, 1, 2);                 // scene 2: T1 plays slot 3
+  x.gv_scene_set(1, 1, 0, 1);                 // T2 off
+  ok(x.gv_scene_custom(1) && x.gv_scene_slot(1, 0) === 2 && !x.gv_scene_on(1, 1), 'table cells set');
+  x.gv_scene_queue(1);                        // stopped: now
+  ok(x.gv_mute(1) && !x.gv_mute(0), 'scene 2 mutes T2 (OFF) and plays T1');
+  const text = core.save();
+  ok(/^sm 1 253 2 1 1 1 1 1 1 1$/m.test(text), 'saved as an sm line');
+  const c2 = await loadCore(wasm);
+  ok(c2.load(text) && c2.x.gv_scene_slot(1, 0) === 2 && !c2.x.gv_scene_on(1, 1), 'and loads back');
+  x.gv_scene_reset(1);
+  ok(!x.gv_scene_custom(1) && x.gv_scene_slot(1, 0) === 1, 'RESET: slot 2 of every track again');
+}
+
 // TRACK INSTRUMENT then GENERATE: ROLL keeps the generator picked under GENERATE
 {
   const core = await loadCore(wasm);

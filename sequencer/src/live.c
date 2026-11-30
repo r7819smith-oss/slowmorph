@@ -180,27 +180,62 @@ int live_bar(Seq *s, uint32_t bar) {
 
 /* ---- scenes ---- */
 
+static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 static int chained(const SeqTrack *tr) { return tr->chain_len > 1; }
+
+int live_scene_on(const Seq *s, int k, int t) {
+    if (k < 0 || k >= LIVE_SCENES || t < 0 || t >= SEQ_TRACKS) return 0;
+    const SceneMap *m = &s->arr.scene[k];
+    return m->custom ? (m->on >> t) & 1 : 1;
+}
+
+int live_scene_slot(const Seq *s, int k, int t) {
+    if (k < 0 || k >= LIVE_SCENES || t < 0 || t >= SEQ_TRACKS) return 0;
+    const SceneMap *m = &s->arr.scene[k];
+    return m->custom ? m->slot[t] % SEQ_SLOTS : k;
+}
+
+void live_scene_set(Seq *s, int k, int t, int on, int slot) {
+    if (k < 0 || k >= LIVE_SCENES || t < 0 || t >= SEQ_TRACKS) return;
+    SceneMap *m = &s->arr.scene[k];
+    if (!m->custom) {   /* first change: start from what it plays now */
+        m->custom = 1;
+        m->on = 0xFF;
+        for (int i = 0; i < SEQ_TRACKS; i++) m->slot[i] = (uint8_t)k;
+    }
+    if (on) m->on |= (uint8_t)(1 << t); else m->on &= (uint8_t)~(1 << t);
+    m->slot[t] = (uint8_t)clampi(slot, 0, SEQ_SLOTS - 1);
+}
+
+void live_scene_reset(Seq *s, int k) {
+    if (k >= 0 && k < LIVE_SCENES) memset(&s->arr.scene[k], 0, sizeof s->arr.scene[k]);
+}
 
 int live_scene_tracks(const Seq *s, int k) {
     int n = 0;
     if (k < 0 || k >= LIVE_SCENES) return 0;
-    for (int t = 0; t < SEQ_TRACKS; t++) n += s->track[t].slot[k].used != 0;
+    for (int t = 0; t < SEQ_TRACKS; t++)
+        n += live_scene_on(s, k, t) && s->track[t].slot[live_scene_slot(s, k, t)].used != 0;
     return n;
 }
 
 void live_scene_store(Seq *s, int k) {
     if (k < 0 || k >= LIVE_SCENES) return;
-    for (int t = 0; t < SEQ_TRACKS; t++) seq_slot_store(s, t, k);
+    for (int t = 0; t < SEQ_TRACKS; t++)
+        if (live_scene_on(s, k, t)) seq_slot_store(s, t, live_scene_slot(s, k, t));
     s->live.scene = (int8_t)k;
 }
 
 int live_scene_recall(Seq *s, int k) {
     int n = 0;
     if (k < 0 || k >= LIVE_SCENES) return 0;
+    const SceneMap *m = &s->arr.scene[k];
     for (int t = 0; t < SEQ_TRACKS; t++) {
-        if (chained(&s->track[t]) || !s->track[t].slot[k].used) continue;
-        if (seq_slot_recall(s, t, k) == 0) n++;
+        if (m->custom && !live_scene_on(s, k, t) != !!s->track[t].mute) seq_track_mute_toggle(s, t);   /* off in this scene: muted */
+        if (!live_scene_on(s, k, t)) continue;
+        int sl = live_scene_slot(s, k, t);
+        if (chained(&s->track[t]) || !s->track[t].slot[sl].used) continue;
+        if (seq_slot_recall(s, t, sl) == 0) n++;
     }
     s->live.scene = (int8_t)k;
     return n;
@@ -253,7 +288,6 @@ void live_set_quant(Seq *s, int bars) {
 
 /* ---- DENSITY ---- */
 
-static int clampi(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 void live_density(Seq *s, int t, int d) {
     if (t < 0 || t >= SEQ_TRACKS) return;
@@ -455,6 +489,13 @@ int live_arr_where(const Seq *s, int *bar) {
 
 void live_arr_save(const Seq *s, FILE *f) {
     const Arrange *a = &s->arr;
+    for (int k = 0; k < LIVE_SCENES; k++) {   /* "sm SCENE ON S1..S8": a custom scene; older versions skip it */
+        const SceneMap *m = &a->scene[k];
+        if (!m->custom) continue;
+        fprintf(f, "sm %d %d", k, m->on);
+        for (int t = 0; t < SEQ_TRACKS; t++) fprintf(f, " %d", m->slot[t]);
+        fputc('\n', f);
+    }
     if (!a->on && !a->n) return;
     fprintf(f, "ar %d %d %d\n", a->on, a->end, a->n);   /* "ar ON END N", then "as I SCENE BARS FILL"; older versions skip them */
     for (int i = 0; i < a->n; i++) fprintf(f, "as %d %d %d %d\n", i, a->sec[i].scene, a->sec[i].bars, a->sec[i].fill);
@@ -533,6 +574,16 @@ int live_load_line(Seq *s, const char *line) {
     }
     if (sscanf(line, "as %d %d %d %d", &a, &b, &c, &d) == 4) {
         if (a >= 0 && a < s->arr.n) s->arr.sec[a] = arr_clean((ArrSection){(uint8_t)clampi(b, 0, 255), (uint8_t)clampi(c, 0, 255), (uint8_t)clampi(d, 0, 255)});
+        return 1;
+    }
+    int sl[SEQ_TRACKS];
+    if (sscanf(line, "sm %d %d %d %d %d %d %d %d %d %d", &a, &b, &sl[0], &sl[1], &sl[2], &sl[3], &sl[4], &sl[5], &sl[6], &sl[7]) == 2 + SEQ_TRACKS) {
+        if (a >= 0 && a < LIVE_SCENES) {
+            SceneMap *m = &s->arr.scene[a];
+            m->custom = 1;
+            m->on = (uint8_t)(b & 0xFF);
+            for (int t = 0; t < SEQ_TRACKS; t++) m->slot[t] = (uint8_t)clampi(sl[t], 0, SEQ_SLOTS - 1);
+        }
         return 1;
     }
     if (sscanf(line, "lq %d", &a) == 1) { live_set_quant(s, a); return 1; }
