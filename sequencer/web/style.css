@@ -258,3 +258,50 @@ nav { position: relative; }
 .libcard canvas { width: 100%; height: 56px; border-radius: 3px; cursor: pointer; }
 .libcard .lmeta { color: var(--dim); }
 .libcard .lbtns { display: flex; gap: 4px; }
+
+/* ---- touch screens (phone, tablet): bigger things to tap, no double-tap
+   zoom on the pads. Phones (narrow): the grid and the piano roll scroll
+   sideways under a fixed column of track names / note names. */
+@media (pointer: coarse) {
+  body { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+  button, select { min-height: 34px; }
+  .tlabel button { min-height: 28px; min-width: 28px; padding: 0 6px; }
+  .rollbtns button { min-height: 30px; padding: 0 9px; }
+  .fold { min-height: 26px; min-width: 26px; }
+  .cell { height: 40px; }
+  .pkey, .pc { height: 24px; }
+  .xrow input[type=number] { height: 32px; }
+  #seed { min-height: 32px; }
+  button:hover { border-color: var(--line); }
+  .cardsbar { touch-action: none; padding: 6px 0; }
+}
+@media (max-width: 760px) {
+  header, nav { gap: 6px; padding: 6px 8px; }
+  main { padding: 0 8px 30px; }
+  .build { display: none; }
+  .msg { max-width: 100%; flex-basis: 100%; text-align: left; margin-left: 0; }
+  #grid, #roll, #drums { overflow-x: auto; overscroll-behavior-x: contain; }
+  #roll, #drums { padding-left: 0; }
+  #roll > h2, #drums > h2, #roll .lanehead { position: sticky; left: 0; width: calc(100vw - 40px); }
+  .editor #rollgrid, .editor #drumgrid, #lanegrid { width: max-content; }
+  .trow, .lrow { grid-template-columns: 156px repeat(32, 32px); }
+  .tlabel { gap: 3px; padding: 2px 4px; }
+  .tlabel button { min-width: 26px; padding: 0 4px; }
+  .prow, .lanegrid { grid-template-columns: 74px repeat(32, 30px); }
+  .tlabel, .pkey, .lanegrid .lk { position: sticky; left: 0; z-index: 2; }
+  .tlabel .tg { display: none; }
+  .tlabel .tn { flex: 1; }
+  .rollbtns { float: none; display: flex; flex-wrap: wrap; margin: 4px 0; }
+  .editor h2 { white-space: normal; }
+  .inspector { grid-template-columns: 1fr; }
+  .xport, .help { inset: 8px !important; }
+  .xtrk { min-width: 140px; }
+}
+/* a tablet on its side gets the one-screen layout: keep the grid low enough
+   to leave the piano roll room */
+@media (pointer: coarse) and (min-width: 1000px) and (min-height: 560px) {
+  .cell { height: 30px; }
+  .pkey, .pc { height: 18px; }
+  button, select { min-height: 30px; }
+  .tlabel button { min-height: 24px; }
+}

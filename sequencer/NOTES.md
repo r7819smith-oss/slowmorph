@@ -2546,6 +2546,25 @@ without one (Ableton then launches it at its next bar). A beat ahead is
 because Ableton quantizes a launch to the next bar line. The handheld has
 the same engine but no menu row for it yet.
 
+W36. Phone and tablet (PR 74): open the page on an Android phone in Chrome
+    (or on an iPad in Bluefy; Safari has no Web MIDI and says so). The page
+    is one column; the grid and the piano roll scroll sideways with a
+    finger while the track names and note names stay put. Tap a step: it
+    switches. M S L and the menus are big enough for a finger. Tap
+    anything: the box at the bottom says what it does. iPad on its side:
+    the one-screen layout; drag the SONG · TRACK bar to share the room.
+    For MIDI from a phone: a USB MIDI cable or interface on the phone's
+    USB-C port, or a Bluetooth MIDI synth paired in Bluefy / Chrome.
+
+Touch (PR 74): CSS only, plus the info box wording and the no-Web-MIDI
+message. (pointer: coarse) gives 34 px buttons, 40 px steps, 24 px roll
+rows and no double-tap zoom (touch-action: manipulation); on a tablet in
+the one-screen layout the grid keeps 30 px steps. Under 760 px wide the
+grid, roll and drum lanes scroll inside themselves (fixed 32 px steps)
+with the label column position: sticky, and the cards go to one column.
+Taps reach the existing click handlers; the lane and fader drags already
+use pointer events with touch-action: none.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

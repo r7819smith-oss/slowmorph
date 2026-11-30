@@ -436,6 +436,33 @@ const fakeMidi = () => {
   ok(errs2.length === 0, `no errors opening a shared link ${errs2.join(' | ')}`);
   await ctx2.close();
 
+  // PHONE: a touch screen 412 wide: the page does not scroll sideways, the
+  // grid and piano roll do; a tap switches a step; bigger buttons
+  const { devices } = require('playwright');
+  const ctx3 = await browser.newContext({ ...devices['Pixel 7'] });
+  const p3 = await ctx3.newPage();
+  const errs3 = [];
+  p3.on('pageerror', (e) => errs3.push(e.message));
+  await p3.addInitScript(fakeMidi);
+  await p3.addInitScript(() => localStorage.setItem('genvolve.seenHelp', '1'));
+  await p3.goto(url);
+  await p3.waitForFunction(() => window.genvolve);
+  const lay = await p3.evaluate(() => {
+    const g = document.getElementById('grid'), r = document.getElementById('roll');
+    return { page: document.documentElement.scrollWidth - innerWidth, grid: g.scrollWidth > g.clientWidth + 100, roll: r.hidden || r.scrollWidth > r.clientWidth + 100,
+      btn: document.querySelector('.tlabel button').getBoundingClientRect().height, info: document.getElementById('info').textContent };
+  });
+  ok(lay.page <= 1 && lay.grid && lay.roll, `phone: the page fits the width, the grid and roll scroll sideways (${JSON.stringify(lay)})`);
+  ok(lay.btn >= 28 && /^Tap /.test(lay.info), 'phone: track buttons big enough to tap, the info box says tap');
+  const tapWas = await p3.evaluate(() => window.genvolve.core.x.gv_step_on(5, 2));
+  await p3.tap('#grid .trow:nth-child(6) .cell >> nth=2');
+  ok(await p3.evaluate((b) => window.genvolve.core.x.gv_step_on(5, 2) !== b, tapWas), 'phone: a tap switches a step');
+  await p3.evaluate(() => { document.getElementById('grid').scrollLeft = 600; });
+  const stuck = await p3.evaluate(() => document.querySelector('#grid .tlabel').getBoundingClientRect().left);
+  ok(stuck >= 0 && stuck < 20, `phone: track names stay put while the steps scroll (${stuck})`);
+  ok(errs3.length === 0, `no errors on a phone ${errs3.join(' | ')}`);
+  await ctx3.close();
+
   ok(/^BUILD \d\d \w{3} \d{4} \d\d:\d\d \w+$|^BUILD LOCAL$/.test(await page.$eval('#build', (e) => e.textContent)), 'build stamp in the header');
   ok(errors.length === 0, `no page errors ${errors.join(' | ')}`);
   await browser.close();
