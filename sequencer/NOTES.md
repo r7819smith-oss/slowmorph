@@ -2582,6 +2582,30 @@ genvolve_web.c, saved as a 4th field `1` on the `wr` line); ROLL then uses
 gen_roll with those settings. TRACK > NEW PATTERN, or picking an
 INSTRUMENT or STYLE, goes back to the recipe and clears it.
 
+W38. Tabs instead of one busy screen (PR 76, Roy approved 2026-11-30): the
+    T1-T8 grid always shows. Under it one tab at a time, keys in brackets:
+    EDIT (E: piano roll or drum lanes, STEP beside it), TRACK (T: TRACK,
+    GENERATE, EVOLVE), VARY (V: TRANSFORM, MUTATE, A/B, MORPH, TEMPO GLIDE,
+    CALL AND RESPONSE, GROOVE), PERFORM (P, or L: scenes, DENSITY, FILL,
+    AUTO FILL), ARRANGE (A), SONG (S), MOD (M). Click each tab: nothing
+    scrolls the page, only the tab's own area. Reload: the same tab opens.
+    SETUP (left of SONG STYLE) holds OUT, PER TRACK, CLOCK IN, KEYS and
+    DRUMS; FILE holds OPEN, SAVE, SHARE, EXPORT MIDI. Type a word in SEED,
+    press NEW SET twice: a set from the seed; empty SEED: a random set.
+
+Tidy-up (PR 76): the audit's proposal is the Claude Doc "Genvolve browser:
+interface tidy-up proposal" (mockups in project files tidy-ui/). Done:
+the fold triangles, drag bar and NEW FROM SEED button are gone (prefs
+`folded`/`cardsH` ignored; `view` is now edit/track/vary/live/arrange/
+song/mod, 'live' = PERFORM). NEW FROM STYLE is NEW SET (uses SEED when
+filled); STYLE is SONG STYLE and the TRACK card's is INSTRUMENT STYLE;
+NEW PATTERN is RESET TO INSTRUMENT; TRANSFORM moved from GENERATE to its
+own card on VARY; SHUFFLE and NEVER ON GRID sit under a FEEL heading;
+PERFORM strips lost M and S (the grid has them); the piano roll's lock
+menu is labelled ROWS. Cards carry `tab` in CARDS (app.js) and
+body[data-view] CSS shows them; drawLive also runs on VARY (A/B, MORPH
+state). Chain MORPH's on-screen label was already CHANGE BY, so no clash.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

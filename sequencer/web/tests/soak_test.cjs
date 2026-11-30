@@ -86,6 +86,7 @@ const fakeMidi = () => {
   await page.waitForTimeout(1000);
   const rewires = (await page.evaluate(() => window.__midi.rewires())) - before;
   // export panel open while playing (it redraws every frame), a zip download
+  await page.click('#filebtn');
   await page.click('#exportbtn');
   await page.waitForTimeout(1500);
   await page.click('#xclose');

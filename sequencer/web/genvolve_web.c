@@ -758,7 +758,7 @@ static void meta(int id) {
     case P_RATCHET: n = "RATCHET"; P_MIN = 1; P_MAX = SEQ_MAX_RATCHET; P_SHOW = !drums; break;
     case P_COND: n = "CONDITION"; P_KIND = K_CHOICE; P_MAX = COND_COUNT - 1; P_SHOW = !drums; break;
     case P_ROLE: n = "INSTRUMENT"; P_KIND = K_CHOICE; P_MAX = ROLE_COUNT - 1; break;
-    case P_RSTYLE: n = "STYLE"; P_KIND = K_CHOICE; P_MAX = style_count() - 1; P_SHOW = ROLE[U.track] != ROLE_ASIS; break;
+    case P_RSTYLE: n = "INSTRUMENT STYLE"; P_KIND = K_CHOICE; P_MAX = style_count() - 1; P_SHOW = ROLE[U.track] != ROLE_ASIS; break;
     case P_DLANE: n = "LANE"; P_KIND = K_CHOICE; P_MAX = SEQ_LANES - 1; P_SHOW = drums; break;
     case P_MOD_ON: n = "MODULATION ON"; P_KIND = K_TOGGLE; P_MAX = 1; break;
     case P_LFO: n = "LFO"; P_KIND = K_CHOICE; P_MAX = MOD_LFOS - 1; break;

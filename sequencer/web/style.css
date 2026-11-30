@@ -55,7 +55,6 @@ h2 .trk { color: var(--cur); }
 .lrow { grid-template-columns: 230px repeat(32, minmax(18px, 1fr)); }
 .drums { background: #14151e; border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px 10px; margin-top: 10px; }
 
-.inspector { display: grid; grid-template-columns: repeat(6, minmax(200px, 1fr)); gap: 12px; margin-top: 14px; align-items: start; }
 .card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 2px 12px 12px; }
 .card h2 .trk { color: var(--cur); }
 .ctl { display: grid; grid-template-columns: 1fr; gap: 2px; margin: 7px 0; }
@@ -84,8 +83,6 @@ h2 .trk { color: var(--cur); }
 .help h2 { color: var(--on); font-size: 14px; }
 .help .close { float: right; margin-top: 10px; }
 .help i { color: var(--on2); font-style: normal; }
-@media (max-width: 1400px) { .inspector { grid-template-columns: repeat(3, 1fr); } }
-@media (max-width: 900px) { .inspector { grid-template-columns: 1fr 1fr; } }
 
 .info { position: fixed; left: 0; right: 0; bottom: 0; min-height: 30px; max-height: 46px; overflow: hidden; padding: 6px 14px; background: #0b0c12; border-top: 1px solid var(--line); color: var(--text); font-size: 12px; z-index: 8; }
 .info b { color: var(--on2); font-weight: 600; margin-right: 8px; }
@@ -114,21 +111,47 @@ body { padding-bottom: 46px; }
 #loop { cursor: pointer; color: var(--on2); }
 .xtrk { display: inline-flex; align-items: center; gap: 4px; min-width: 210px; color: var(--text); font-size: 12px; }
 
-/* ---- folding: the piano roll / drum lanes and the cards hide on a click */
-.fold { padding: 0 5px; font-size: 10px; line-height: 15px; margin-right: 4px; vertical-align: 1px; }
-.folded-editor #editor .fold-body, .folded-editor #editor .rollbtns { display: none; }
-.folded-editor #editor .fold, .folded-cards #cardsbar .fold { transform: rotate(-90deg); }
-.cardsbar { color: var(--dim); font-size: 11px; letter-spacing: 1px; margin: 10px 0 0; }
-.folded-cards #inspector { display: none; }
+/* ---- tabs under the track grid: one at a time (body[data-view]) ---- */
+.tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin: 8px 0 4px; padding-bottom: 4px; border-bottom: 1px solid var(--line); }
+.tabs [data-view] { padding: 2px 14px; font-size: 12px; letter-spacing: 1px; }
+.tabs [data-view].on { color: var(--cur); border-color: var(--cur); background: #12313a; }
+.etabinfo { color: var(--dim); font-size: 11px; margin-left: 8px; }
+.panes { display: flex; gap: 12px; align-items: flex-start; }
+.editor { flex: 1 1 0; min-width: 0; }
+.editor .drums:first-child, .editor > section:not([hidden]) { margin-top: 0; }
+.inspector { flex: 1 1 0; min-width: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 12px; align-items: start; }
+.card { display: none; }
+body[data-view=edit] .card[data-tab=edit], body[data-view=track] .card[data-tab=track], body[data-view=vary] .card[data-tab=vary],
+body[data-view=song] .card[data-tab=song], body[data-view=mod] .card[data-tab=mod] { display: block; }
+/* EDIT and VARY: the piano roll (or the VARY tools) with one narrow card beside it */
+body[data-view=edit] .inspector, body[data-view=vary] .inspector { flex: 0 0 280px; grid-auto-columns: 1fr; }
+/* TRACK, SONG, MOD: the cards take the room; one wide card goes in columns */
+body[data-view=track] .editor, body[data-view=song] .editor, body[data-view=mod] .editor { display: none; }
+body[data-view=edit] #live, body[data-view=edit] #vary, body[data-view=edit] #arrange { display: none; }
+body:not([data-view=edit]) #roll, body:not([data-view=edit]) #drums { display: none !important; }
+body[data-view=song] .card, body[data-view=mod] .card { columns: 4 230px; column-gap: 24px; }
+body[data-view=song] .card > *, body[data-view=mod] .card > * { break-inside: avoid; }
+body[data-view=song] .card h2, body[data-view=mod] .card h2 { column-span: all; }
+/* PERFORM and ARRANGE: their section only */
+body[data-view=live] .inspector, body[data-view=arrange] .inspector { display: none; }
+
+/* ---- SETUP and FILE menus in the bar ---- */
+.menuwrap { position: relative; }
+.menubtn.on { color: var(--cur); border-color: var(--cur); }
+.menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 20; display: flex; flex-direction: column; align-items: flex-start; gap: 8px;
+  background: var(--panel); border: 1px solid var(--cur); border-radius: 5px; padding: 10px 12px; box-shadow: 0 6px 20px #0008; min-width: 220px; white-space: nowrap; }
+.menu button { width: 100%; text-align: left; }
+.menu label { width: 100%; justify-content: space-between; }
 
 /* ---- one screen: on a laptop or bigger the page fits the window. The
-   track grid keeps its size; the piano roll and the cards share the rest
-   and scroll inside themselves. */
+   track grid keeps its size; the tab under it takes the rest and scrolls
+   inside itself. */
 @media (min-width: 1000px) and (min-height: 560px) {
   body { height: 100vh; display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
   header, nav { padding: 4px 12px; gap: 7px; flex: none; font-size: 12px; }
   header button, nav button { padding: 3px 7px; }
   header select, nav select { max-width: 150px; }
+  .menu select { max-width: 240px; min-width: 190px; flex: none; }
   #clockmode { max-width: none; }
   header { flex-wrap: nowrap; }
   .status { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -139,23 +162,14 @@ body { padding-bottom: 46px; }
   #grid { flex: none; }
   .cell { height: 24px; }
   .trow.bankgap { margin-top: 5px; }
-  .editor { flex: 1 1 0; min-height: 90px; overflow: auto; }
-  .editor .drums { margin-top: 6px; }
+  .tabs { flex: none; margin: 6px 0 6px; }
+  .panes { flex: 1 1 0; min-height: 0; align-items: stretch; padding-bottom: 6px; }
+  .editor { min-height: 0; overflow: auto; }
   .editor h2 { margin: 6px 0 4px; position: sticky; top: 0; background: #14151e; z-index: 2; padding: 2px 0; }
-  .folded-editor .editor { flex: none; min-height: 0; overflow: visible; }
-  .folded-editor .editor .drums { padding-bottom: 2px; }
-  .folded-editor .editor h2 { margin: 2px 0; }
-  .cardsbar { flex: none; margin: 4px 0 2px; padding: 3px 0; cursor: row-resize; border-top: 1px solid var(--line); user-select: none; }
-  .cardsbar::after { content: '  \2195 DRAG TO RESIZE'; color: #4a4e63; }
-  .folded-cards .cardsbar { cursor: default; }
-  .folded-cards .cardsbar::after { content: ''; }
   .pkey, .pc { height: 13px; }
-  .inspector { flex: 0 0 var(--cards-h, 40%); min-height: 0; margin-top: 0; padding-bottom: 6px; align-items: stretch;
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(196px, 1fr); overflow-x: auto; }
+  .inspector { min-height: 0; align-items: stretch; overflow-x: auto; }
   .card { overflow-y: auto; min-height: 0; }
   .card h2 { position: sticky; top: 0; background: var(--panel); margin: 0; padding: 10px 0 6px; z-index: 1; }
-  .folded-editor .inspector { flex: 1 1 0; }
-  .folded-cards .editor { flex: 1 1 0; }
 }
 
 /* MOD card meters */
@@ -171,12 +185,6 @@ body { padding-bottom: 46px; }
 .mdests.off { opacity: .4; }
 .mnone { color: var(--dim); font-size: 10px; }
 
-/* tabs over the piano roll: NOTES / LIVE / ARRANGE */
-.etabs { display: flex; align-items: center; gap: 4px; margin: 2px 0 0; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 2px 0; }
-.etabs [data-view] { padding: 1px 10px; font-size: 11px; letter-spacing: 1px; }
-.etabs [data-view].on { color: var(--cur); border-color: var(--cur); }
-.etabinfo { color: var(--dim); font-size: 11px; margin-left: 8px; }
-.folded-editor #live, .folded-editor #arrange, .folded-editor #roll, .folded-editor #drums { display: none !important; }
 .scenes { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin: 6px 0; }
 .scene { border: 1px solid var(--line); border-radius: 5px; padding: 4px; text-align: center; font-size: 10px; color: var(--dim); }
 .scene .play { width: 100%; font-size: 11px; }
@@ -188,7 +196,7 @@ body { padding-bottom: 46px; }
 .lvbar { margin: 4px 0; color: var(--dim); font-size: 12px; }
 .lvstate { color: var(--solo); }
 .strips { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px 18px; }
-.strip { display: grid; grid-template-columns: 1fr auto auto 260px auto; gap: 6px; align-items: center; font-size: 12px; }
+.strip { display: grid; grid-template-columns: 1fr 260px auto; gap: 6px; align-items: center; font-size: 12px; }
 .strip.quiet .sname { opacity: .45; }
 .strip .sname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .strip button { padding: 0 7px; font-size: 11px; line-height: 18px; }
@@ -267,13 +275,11 @@ nav { position: relative; }
   button, select { min-height: 34px; }
   .tlabel button { min-height: 28px; min-width: 28px; padding: 0 6px; }
   .rollbtns button { min-height: 30px; padding: 0 9px; }
-  .fold { min-height: 26px; min-width: 26px; }
   .cell { height: 40px; }
   .pkey, .pc { height: 24px; }
   .xrow input[type=number] { height: 32px; }
   #seed { min-height: 32px; }
   button:hover { border-color: var(--line); }
-  .cardsbar { touch-action: none; padding: 6px 0; }
 }
 @media (max-width: 760px) {
   header, nav { gap: 6px; padding: 6px 8px; }
@@ -293,7 +299,10 @@ nav { position: relative; }
   .tlabel .tn { flex: 1; }
   .rollbtns { float: none; display: flex; flex-wrap: wrap; margin: 4px 0; }
   .editor h2 { white-space: normal; }
-  .inspector { grid-template-columns: 1fr; }
+  .panes { flex-direction: column; align-items: stretch; }
+  .inspector, body[data-view=edit] .inspector, body[data-view=vary] .inspector { flex: none; grid-auto-flow: row; grid-auto-columns: auto; }
+  .tabs [data-view] { padding: 2px 9px; }
+  .menu { position: fixed; left: 8px !important; right: 8px; top: 90px; }
   .xport, .help { inset: 8px !important; }
   .xtrk { min-width: 140px; }
 }
