@@ -253,9 +253,14 @@ enum { SEQ_RATE_32, SEQ_RATE_16T, SEQ_RATE_16, SEQ_RATE_8T, SEQ_RATE_8, SEQ_RATE
 enum { ARR_LOOP, ARR_STOP };                           /* what happens after the last section */
 enum { ARR_FILL_OFF, ARR_FILL_DRUMS, ARR_FILL_ALL };   /* fill in a section's last bar */
 typedef struct { uint8_t scene, bars, fill; } ArrSection;
+/* What a scene plays (live.h). custom 0: slot k of every track that has it,
+ * the rest keep playing (as before). custom 1: track t plays slot[t] when
+ * bit t of `on` is set, and is muted when it is clear. */
+typedef struct { uint8_t custom, on, slot[SEQ_TRACKS]; } SceneMap;
 typedef struct {
     uint8_t on, end, n;
     ArrSection sec[ARR_MAX];
+    SceneMap scene[SEQ_SLOTS];   /* saved as "sm" lines */
     uint8_t pos;        /* section playing (not saved) */
     uint16_t bar;       /* bars of it played so far (not saved) */
 } Arrange;

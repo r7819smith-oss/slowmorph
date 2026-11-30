@@ -314,3 +314,20 @@ nav { position: relative; }
   button, select { min-height: 30px; }
   .tlabel button { min-height: 24px; }
 }
+
+/* ARRANGE: the SCENES table (a column per scene, a row per track) */
+.scenetable { display: grid; grid-template-columns: 140px repeat(8, minmax(118px, 1fr)); gap: 3px 6px; margin: 4px 0 10px; font-size: 11px; overflow-x: auto; }
+.scenetable .sth { color: var(--dim); letter-spacing: 1px; padding: 2px 0; white-space: nowrap; }
+.scenetable .sth.cur { color: var(--play); }
+.scenetable .sth button { font-size: 9px; padding: 0 5px; margin-left: 4px; }
+.scenetable .stn { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: center; }
+.stc { display: flex; gap: 3px; align-items: center; min-width: 0; }
+.stc button { font-size: 10px; padding: 0 5px; line-height: 18px; min-width: 36px; }
+.stc button.on { color: var(--play); border-color: #2f6a3a; }
+.stc select { min-width: 0; flex: 1 1 0; font-size: 10px; padding: 1px 2px; }
+.stc.off select { opacity: .35; }
+.stc.off button { color: var(--mute); }
+.stc.empty select { color: var(--dim); font-style: italic; }
+.bigtog { font-weight: 700; letter-spacing: 1px; padding: 3px 14px; color: var(--dim); }
+.bigtog.on { background: #1f3a24; border-color: var(--play); color: var(--play); }
+.arrpill { color: var(--play); border-color: #2f6a3a; cursor: pointer; }

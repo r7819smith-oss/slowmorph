@@ -370,6 +370,38 @@ int main(void) {
         CHECK(t.arr.n == ARR_MAX);
     }
 
+    /* The scene table: a custom scene picks each track's slot, and the tracks
+     * that are off are muted while it plays. Saved as sm lines. */
+    {
+        fresh();
+        seq_slot_store(&s, 0, 4);                 /* T1 slot 5: the pattern as it is */
+        SeqStep keep = s.track[0].step[0];
+        s.track[0].step[0].on = !keep.on;
+        seq_slot_store(&s, 0, 1);                 /* T1 slot 2: changed */
+        CHECK(live_scene_slot(&s, 1, 0) == 1 && live_scene_on(&s, 1, 3));   /* default: slot k, all on */
+        live_scene_set(&s, 1, 0, 1, 4);           /* scene 2: T1 plays slot 5 */
+        live_scene_set(&s, 1, 3, 0, 1);           /* T4 off */
+        CHECK(s.arr.scene[1].custom && live_scene_slot(&s, 1, 0) == 4 && !live_scene_on(&s, 1, 3) && live_scene_slot(&s, 1, 2) == 1);
+        CHECK(live_scene_tracks(&s, 1) == 1);     /* only T1 has its slot stored */
+        live_scene_recall(&s, 1);
+        CHECK(s.track[0].step[0].on == keep.on && s.track[3].mute && !s.track[2].mute);
+        live_scene_set(&s, 0, 3, 1, 0);           /* scene 1 custom, T4 on: unmutes it */
+        live_scene_recall(&s, 0);
+        CHECK(!s.track[3].mute);
+        FILE *f = tmpfile();
+        seq_save(&s, f); rewind(f);
+        seq_init(&t, NULL, NULL);
+        CHECK(seq_load(&t, f) == 0);
+        fclose(f);
+        CHECK(t.arr.scene[1].custom && live_scene_slot(&t, 1, 0) == 4 && !live_scene_on(&t, 1, 3) && live_scene_on(&t, 1, 0));
+        CHECK(!t.arr.scene[2].custom);
+        live_scene_reset(&t, 1);
+        CHECK(!t.arr.scene[1].custom && live_scene_slot(&t, 1, 0) == 1);
+        /* STORE on a custom scene: each track that plays it, into its own slot */
+        live_scene_store(&s, 1);
+        CHECK(s.track[0].slot[4].used && !s.track[3].slot[1].used);
+    }
+
     puts("live tests passed");
     return 0;
 }

@@ -54,6 +54,14 @@ int  live_counting(const Seq *s, int *bars, int *beats);
 int  live_scene_tracks(const Seq *s, int k);   /* tracks that have slot k stored */
 void live_scene_store(Seq *s, int k);          /* store every track's pattern in slot k */
 int  live_scene_recall(Seq *s, int k);         /* recall slot k on every track that has it; tracks changed */
+/* The scene table (ARRANGE): which tracks play in scene k and which of their
+ * slots. Setting a cell makes the scene custom (see SceneMap); reset puts it
+ * back to slot k of every track. With a custom scene, STORE saves each
+ * playing track into its own slot and recall mutes the tracks that are off. */
+int  live_scene_on(const Seq *s, int k, int t);
+int  live_scene_slot(const Seq *s, int k, int t);
+void live_scene_set(Seq *s, int k, int t, int on, int slot);
+void live_scene_reset(Seq *s, int k);
 /* Queue scene k for the next switch bar (a bar line that is a multiple of
  * QUANT bars from Start). Stopped or counting in, it is recalled now (returns
  * 0); queued returns 1. k = -1 cancels. */

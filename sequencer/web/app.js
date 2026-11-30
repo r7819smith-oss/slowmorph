@@ -513,7 +513,7 @@ function buildLive() {
   for (let k = 0; k < 8; k++) {
     const d = document.createElement('div');
     d.className = 'scene';
-    d.innerHTML = `<button class="play" data-help="Play scene ${k + 1}: slot ${k + 1} of every track that has it. While playing it switches at the next SWITCH EVERY bar line; click again to cancel.">SCENE ${k + 1}</button><div class="sn"></div><button class="store" data-help="Store every track's pattern now as scene ${k + 1} (slot ${k + 1} of each track). A used scene needs a second click. UNDO takes it back.">STORE</button>`;
+    d.innerHTML = `<button class="play" data-help="Play scene ${k + 1}: what the SCENES table on ARRANGE says (at first slot ${k + 1} of every track that has it). While playing it switches at the next SWITCH EVERY bar line; click again to cancel.">SCENE ${k + 1}</button><div class="sn"></div><button class="store" data-help="Store every track's pattern now as scene ${k + 1}: into slot ${k + 1}, or into the slot the SCENES table picks for each track that is ON. A used scene needs a second click. UNDO takes it back.">STORE</button>`;
     d.children[0].onclick = () => {
       const x = core.x;
       if (x.gv_scene_queued() === k) { x.gv_scene_queue(-1); say('SCENE CANCELLED'); return; }
@@ -681,10 +681,12 @@ function drawLive() {
 
 let arrSig = '';
 function buildArrange() {
-  $('arron').onchange = () => edit(() => core.x.gv_arr_set_on($('arron').checked ? 1 : 0));
+  $('arron').onclick = () => { edit(() => { core.x.gv_arr_set_on(core.x.gv_arr_on() ? 0 : 1); say(core.x.gv_arr_on() ? 'ARRANGE ON: START PLAYS THE SECTIONS' : 'ARRANGE OFF: SCENES ARE YOURS TO PLAY'); }); drawArrSwitch(); };
+  $('arrpill').onclick = () => setView('arrange');
   $('arrend').onchange = () => edit(() => core.x.gv_arr_set_end(Number($('arrend').value)));
   $('arradd').onclick = () => edit(() => core.x.gv_arr_insert(core.x.gv_arr_n()));
   $('arrexport').onclick = exportSong;
+  wireSceneTable();
   $('arrlist').addEventListener('change', (e) => {
     const r = e.target.closest('[data-i]');
     if (!r) return;
@@ -700,6 +702,72 @@ function buildArrange() {
   });
 }
 
+// The SCENES table on ARRANGE: a column per scene, a row per track; each
+// cell is ON/OFF (off = muted while that scene plays) and which saved
+// pattern slot it plays. Built again only when something in it changed.
+let sceneSig = '';
+function wireSceneTable() {
+  const box = $('scenetable');
+  box.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    const k = Number(b.dataset.k), t = Number(b.dataset.t);
+    if (b.dataset.a === 'reset') edit(() => core.x.gv_scene_reset(k));
+    else if (b.dataset.a === 'on') edit(() => core.x.gv_scene_set(k, t, core.x.gv_scene_on(k, t) ? 0 : 1, core.x.gv_scene_slot(k, t)));
+  });
+  box.addEventListener('change', (e) => {
+    const sel = e.target.closest('select');
+    if (!sel) return;
+    const k = Number(sel.dataset.k), t = Number(sel.dataset.t);
+    edit(() => core.x.gv_scene_set(k, t, core.x.gv_scene_on(k, t), Number(sel.value)));
+    sceneSig = '';
+  });
+}
+function drawSceneTable() {
+  const x = core.x, box = $('scenetable'), now = x.gv_scene_now();
+  const parts = [now];
+  for (let k = 0; k < 8; k++) {
+    parts.push(x.gv_scene_custom(k));
+    for (let t = 0; t < TRACKS; t++) parts.push(x.gv_scene_on(k, t), x.gv_scene_slot(k, t));
+  }
+  for (let t = 0; t < TRACKS; t++) {
+    parts.push(core.trackName(t));
+    for (let k = 0; k < 8; k++) parts.push(x.gv_track_slot_used(t, k), core.str(x.gv_track_slot_name(t, k)));
+  }
+  const sig = parts.join('|'), ae = document.activeElement;
+  if (sig === sceneSig || (box.contains(ae) && ae.tagName === 'SELECT')) return;
+  sceneSig = sig;
+  let h = '<div class="sth"></div>';
+  for (let k = 0; k < 8; k++) {
+    h += `<div class="sth${k === now ? ' cur' : ''}">SCENE ${k + 1}` +
+      (x.gv_scene_custom(k) ? ` <button data-a="reset" data-k="${k}" data-help="Put scene ${k + 1} back to slot ${k + 1} of every track, every track on.">RESET</button>` : '') + '</div>';
+  }
+  for (let t = 0; t < TRACKS; t++) {
+    h += `<div class="stn">T${t + 1} ${core.trackName(t)}</div>`;
+    for (let k = 0; k < 8; k++) {
+      const on = x.gv_scene_on(k, t), sl = x.gv_scene_slot(k, t);
+      const opts = [0, 1, 2, 3, 4, 5, 6, 7].map((j) => {
+        const nm = core.str(x.gv_track_slot_name(t, j)), named = nm && nm !== `SLOT ${j + 1}`;
+        const txt = !x.gv_track_slot_used(t, j) ? `${j + 1} \u00b7 EMPTY` : named ? `${j + 1} ${nm}` : `SLOT ${j + 1}`;
+        return `<option value="${j}"${j === sl ? ' selected' : ''}>${txt}</option>`;
+      }).join('');
+      const empty = on && !x.gv_track_slot_used(t, sl);
+      h += `<div class="stc${on ? '' : ' off'}${empty ? ' empty' : ''}">` +
+        `<button data-a="on" data-k="${k}" data-t="${t}" class="${on ? 'on' : ''}" data-help="T${t + 1} in scene ${k + 1}: ON plays it, OFF mutes it while the scene plays.">${on ? 'ON' : 'OFF'}</button>` +
+        `<select data-k="${k}" data-t="${t}" data-help="Which of T${t + 1}'s 8 saved patterns scene ${k + 1} plays. (EMPTY): nothing saved there yet, so the track keeps playing what it plays.">${opts}</select></div>`;
+    }
+  }
+  box.innerHTML = h;
+}
+
+// ARRANGE ON / OFF: the big switch on the tab and a pill in the header.
+function drawArrSwitch() {
+  const on = !!core.x.gv_arr_on();
+  setTxt($('arron'), on ? 'ARRANGE ON' : 'ARRANGE OFF');
+  $('arron').classList.toggle('on', on);
+  $('arrpill').hidden = !on;
+}
+
 function drawLaunch() {
   const x = core.x, ae = document.activeElement;
   if (ae !== $('slch') && $('slch').value !== String(x.gv_launch_ch())) $('slch').value = String(x.gv_launch_ch());
@@ -710,8 +778,8 @@ function drawLaunch() {
 
 function drawArrange() {
   guard('scene launch', drawLaunch);
+  guard('scene table', drawSceneTable);
   const x = core.x, n = x.gv_arr_n();
-  $('arron').checked = !!x.gv_arr_on();
   if ($('arrend').value !== String(x.gv_arr_end())) $('arrend').value = String(x.gv_arr_end());
   const fields = [];
   for (let i = 0; i < n; i++) fields.push(`${x.gv_arr_get(i, 0)}.${x.gv_arr_get(i, 1)}.${x.gv_arr_get(i, 2)}`);
@@ -723,11 +791,11 @@ function drawArrange() {
     const sceneOpts = (sel) => [0, 1, 2, 3, 4, 5, 6, 7].map((k) => `<option value="${k}"${k === sel ? ' selected' : ''}>SCENE ${k + 1}${x.gv_scene_tracks(k) ? '' : ' (EMPTY)'}</option>`).join('');
     const fillOpts = (sel) => ['NO FILL', 'FILL: DRUMS', 'FILL: ALL'].map((t, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${t}</option>`).join('');
     list.innerHTML = n ? fields.map((_, i) => `<div class="arow" data-i="${i}"><span class="anum">${i + 1}</span>` +
-      `<select data-f="0" data-help="The scene this section plays (slot k of every track).">${sceneOpts(x.gv_arr_get(i, 0))}</select>` +
+      `<select data-f="0" data-help="The scene this section plays (the SCENES table above says what it plays).">${sceneOpts(x.gv_arr_get(i, 0))}</select>` +
       `<label data-help="How many bars the section lasts.">BARS <input type="number" data-f="1" min="1" max="64" value="${x.gv_arr_get(i, 1)}"></label>` +
       `<select data-f="2" data-help="A fill on the section's last bar: drum tracks only, or every track.">${fillOpts(x.gv_arr_get(i, 2))}</select>` +
       `<button data-a="ins" data-help="Add a section after this one.">+</button><button data-a="del" data-help="Remove this section.">&#10005;</button><i class="abar"><b></b></i></div>`).join('')
-      : '<p class="mnone">NO SECTIONS YET. STORE SOME SCENES ON THE LIVE TAB, THEN + ADD SECTION.</p>';
+      : '<p class="mnone">NO SECTIONS YET. SET UP SCENES ABOVE (OR STORE THEM ON PERFORM), THEN + ADD SECTION.</p>';
   }
   const w = x.gv_arr_where(), cur = w >= 0 ? Math.floor(w / 1000) : -1;
   list.querySelectorAll('.arow').forEach((r, i) => {
@@ -1620,6 +1688,7 @@ async function main() {
     guard('piano roll', drawRoll);
     if (view === 'live' || view === 'vary') guard('live', drawLive);
     if (view === 'arrange') guard('arrange', drawArrange);
+    guard('arrange switch', drawArrSwitch);
     guard('track card', drawInspector);
     if (routed) guard('ports', routeOutputs);   // a track's channel may have changed
     if (core.playing()) dirty = true;   // evolve changes the pattern while it plays
