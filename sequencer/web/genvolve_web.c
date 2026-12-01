@@ -1101,12 +1101,24 @@ EXPORT void gv_arr_set_on(int on) { snprintf(U.what, sizeof U.what, "ARRANGE"); 
 EXPORT int gv_arr_end(void) { return S.arr.end; }
 EXPORT void gv_arr_set_end(int e) { snprintf(U.what, sizeof U.what, "ARRANGE"); S.arr.end = e ? ARR_STOP : ARR_LOOP; }
 EXPORT int gv_arr_n(void) { return S.arr.n; }
+EXPORT int gv_sweep_cc(void) { return live_sweep_cc(&S); }
+EXPORT void gv_set_sweep_cc(int cc) { snprintf(U.what, sizeof U.what, "ARRANGE"); S.arr.sweep_cc = (uint8_t)clampi(cc, 1, 127); }
+/* CAPTURE: what plays now becomes a new scene; add_section also puts it at
+ * the end of the arrangement. The scene, or -1 when no scene is free. */
+EXPORT int gv_scene_capture(int add_section) {
+    snprintf(U.what, sizeof U.what, "CAPTURE SCENE");
+    int k = live_scene_capture(&S);
+    if (k < 0) { snprintf(U.msg, sizeof U.msg, "NO FREE SCENE: RESET ONE IN THE SCENES TABLE"); return -1; }
+    if (add_section) live_arr_insert(&S, S.arr.n, (ArrSection){(uint8_t)k, 4, ARR_FILL_OFF, 1});
+    snprintf(U.msg, sizeof U.msg, add_section ? "CAPTURED AS SCENE %d, ADDED AS THE LAST SECTION" : "CAPTURED AS SCENE %d", k + 1);
+    return k;
+}
 EXPORT int gv_arr_total(void) { return live_arr_total(&S); }
-/* field 0 scene (0..7), 1 bars (1..64), 2 fill (ARR_FILL_*) */
+/* field 0 scene (0..7), 1 bars (1..64), 2 transition (ARR_FILL_*), 3 repeats (1..16), 4 bars x repeats */
 EXPORT int gv_arr_get(int i, int field) {
     if (i < 0 || i >= S.arr.n) return 0;
     const ArrSection *a = &S.arr.sec[i];
-    return field == 0 ? a->scene : field == 1 ? a->bars : a->fill;
+    return field == 0 ? a->scene : field == 1 ? a->bars : field == 2 ? a->fill : field == 3 ? (a->reps > 1 ? a->reps : 1) : live_arr_len(a);
 }
 EXPORT void gv_arr_set(int i, int field, int v) {
     if (i < 0 || i >= S.arr.n) return;
@@ -1114,11 +1126,12 @@ EXPORT void gv_arr_set(int i, int field, int v) {
     ArrSection *a = &S.arr.sec[i];
     if (field == 0) a->scene = (uint8_t)clampi(v, 0, LIVE_SCENES - 1);
     else if (field == 1) a->bars = (uint8_t)clampi(v, 1, 64);
-    else a->fill = (uint8_t)clampi(v, ARR_FILL_OFF, ARR_FILL_ALL);
+    else if (field == 2) a->fill = (uint8_t)clampi(v, ARR_FILL_OFF, ARR_FILL_SWEEP);
+    else if (field == 3) a->reps = (uint8_t)clampi(v, 1, 16);
 }
 EXPORT void gv_arr_insert(int i) {
     snprintf(U.what, sizeof U.what, "ARRANGE");
-    ArrSection sec = {0, 4, ARR_FILL_OFF};
+    ArrSection sec = {0, 4, ARR_FILL_OFF, 1};
     if (S.arr.n && i > 0) { sec = S.arr.sec[clampi(i - 1, 0, S.arr.n - 1)]; sec.scene = (uint8_t)((sec.scene + 1) % LIVE_SCENES); }
     live_arr_insert(&S, i, sec);
 }

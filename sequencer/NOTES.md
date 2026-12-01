@@ -2626,6 +2626,37 @@ ON track into its slot[t]. live_scene_set/reset/on/slot in live.c. Mute is
 the per-scene on/off (Roy asked for mute/solo per scene: OFF = muted
 covers it; solo is not stored per scene).
 
+W40. Section repeats, transitions and CAPTURE (PR 78, Roy 2026-11-30):
+    ARRANGE tab. + ADD SECTION, BARS 4, x 2: the section plays 8 bars (the
+    progress bar and "BAR n OF 8" count both passes). Its last-bar menu:
+    NO TRANSITION, FILL: DRUMS, FILL: ALL, DRUM DROP (drum tracks are
+    silent for the last bar, back on the bar line), FILTER SWEEP (the SWEEP
+    CC, 74 by default, falls 127 to 0 through the last bar on every track's
+    channel and jumps back to 127 on the next bar line; in Ableton map it
+    with Cmd+M to a filter cutoff). Repeats: the transition is only in the
+    very last bar, not at the end of each pass.
+    CAPTURE NOW (SCENES row on ARRANGE, and on the PERFORM bar): mute a
+    track or two, change a pattern, click it: the first free scene column
+    becomes what plays now (each track's pattern goes into a free slot, ON
+    = the tracks you hear, so mutes and solos count) and a 4-bar section of
+    it is added at the end. "NO FREE SCENE" when every scene is edited or
+    has no free slot: RESET a column first. Capture is not on UNDO (UNDO
+    covers patterns, not the arrangement); delete the section and RESET the
+    scene instead.
+    Handheld: the X button on a section cycles all 5 transitions, sections
+    show xN; older versions load these files (they read 4-field `as` lines
+    and play a section once, DROP/SWEEP as FILL: ALL).
+
+How (PR 78): ArrSection gains reps (1..16); `as I SCENE BARS FILL [REPS]`
+writes the 5th field only when reps > 1. live_arr_len = bars x reps is
+used by arr_bar/arr_begin/launch_tick/live_arr_total. ARR_FILL_DROP sets
+Live.drop (a track bitmask the tick loop skips) for the last bar;
+ARR_FILL_SWEEP sets Live.sweeping and live_sweep_tick sends the CC every
+16th; Arrange.sweep_cc is saved as `aw CC`. live_scene_capture picks the
+first non-custom scene k where every track has slot k free and no custom
+scene uses slot k, stores there and sets the on mask from
+seq_track_audible.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

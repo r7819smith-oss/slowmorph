@@ -426,6 +426,23 @@ const MS_CLOCK = 60000 / (120 * 24);
   ok(!x.gv_scene_custom(1) && x.gv_scene_slot(1, 0) === 1, 'RESET: slot 2 of every track again');
 }
 
+// ARRANGE: repeats, transitions, CAPTURE
+{
+  const core = await loadCore(wasm);
+  const x = core.x;
+  x.gv_arr_set_on(1);
+  x.gv_arr_insert(0);
+  x.gv_arr_set(0, 1, 2); x.gv_arr_set(0, 3, 3); x.gv_arr_set(0, 2, 4);   // 2 bars x 3, FILTER SWEEP
+  ok(x.gv_arr_get(0, 4) === 6 && x.gv_arr_total() === 6 && x.gv_arr_get(0, 2) === 4, 'section: 2 bars x 3 = 6, sweep');
+  x.gv_set_sweep_cc(21);
+  const text = core.save();
+  ok(/^as 0 0 2 4 3$/m.test(text) && /^aw 21$/m.test(text), 'repeats and SWEEP CC saved');
+  x.gv_mute_toggle(2);
+  const k = x.gv_scene_capture(1);
+  ok(k === 0 && x.gv_scene_custom(0) && !x.gv_scene_on(0, 2) && x.gv_scene_on(0, 0) && x.gv_arr_n() === 2 && x.gv_arr_get(1, 0) === 0, `CAPTURE: scene ${k + 1}, T3 off, added as section 2`);
+  ok(x.gv_scene_capture(0) === 1, 'the next capture takes scene 2');
+}
+
 // TRACK INSTRUMENT then GENERATE: ROLL keeps the generator picked under GENERATE
 {
   const core = await loadCore(wasm);

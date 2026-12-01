@@ -424,6 +424,7 @@ void seq_tick(Seq *s) {
     }
     if (s->live.count_left) { live_launch_tick(s); live_count_tick(s); return; }   /* counting in: clock and click only */
     live_launch_tick(s);   /* SCENE LAUNCH notes, a beat ahead of a change */
+    live_sweep_tick(s);    /* ARRANGE SWEEP: the CC falling through a section's last bar */
     uint32_t now = s->tick;
     if (s->resync && now % (SEQ_PPQN * 4) == 0) {   /* bar line: the receiver's beat 1 */
         s->resync = 0;
@@ -474,7 +475,7 @@ void seq_tick(Seq *s) {
         for (int l = 0; tr->drum_down && l < SEQ_LANES; l++)
             if ((tr->drum_down & (1 << l)) && (int32_t)(now - tr->drum_off[l]) >= 0) release_lane(s, tr, l);
         int drums = tr->type == TRACK_DRUMS, busy = live_busy(s, t);   /* busy: PERFORM's DENSITY */
-        if (!seq_track_audible(s, t) || tr->rest_left) { cancel_ratchets(tr); continue; }   /* a rest lets held notes ring out */
+        if (!seq_track_audible(s, t) || tr->rest_left || ((s->live.drop >> t) & 1)) { cancel_ratchets(tr); continue; }   /* ARRANGE DROP: silent too */   /* a rest lets held notes ring out */
         play_ratchets(s, t, now);
 
         /* A step plays at its grid time + swing + its own offset. A track's

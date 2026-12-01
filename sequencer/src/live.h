@@ -103,6 +103,13 @@ int  live_busy(const Seq *s, int t);   /* DENSITY (or later a fill) changes what
  * loops or stops (ARR_STOP). A section with a fill plays FILL on its last bar
  * (drum tracks, or every track). */
 int  live_arr_total(const Seq *s);                 /* bars in the whole arrangement */
+int  live_arr_len(const ArrSection *sec);          /* a section's bars times its repeats */
+void live_sweep_tick(Seq *s);                      /* each playing tick: SWEEP's CC steps */
+int  live_sweep_cc(const Seq *s);                  /* SWEEP's CC number (74 unless set) */
+/* CAPTURE: what plays now (each track's pattern, and which tracks are
+ * heard, mutes and solos) becomes a new scene, in the first scene whose slot
+ * is free on every track. Returns the scene, or -1 when none is free. */
+int  live_scene_capture(Seq *s);
 void live_arr_insert(Seq *s, int i, ArrSection sec); /* at position i (0..n); ignored when full */
 void live_arr_delete(Seq *s, int i);
 /* Where it is: section index and bar within it (from 0); -1 when not playing it. */

@@ -211,6 +211,14 @@ const fakeMidi = () => {
   ok(await page.evaluate(() => window.genvolve.core.x.gv_scene_custom(0) === 0), 'RESET puts scene 1 back');
   await page.click('#arradd');
   await page.waitForTimeout(100);
+  await page.locator('#arrlist .arow input[data-f="3"]').fill('2');
+  await page.locator('#arrlist .arow input[data-f="3"]').press('Tab');
+  await page.locator('#arrlist .arow select[data-f="2"]').selectOption('3');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_arr_get(0, 3) === 2 && window.genvolve.core.x.gv_arr_get(0, 2) === 3), 'section: x 2 repeats, DRUM DROP');
+  await page.click('#capture');
+  ok(await page.evaluate(() => window.genvolve.core.x.gv_arr_n() === 2), 'CAPTURE NOW adds a scene and a section');
+  await page.locator('#arrlist .arow button[data-a="del"]').last().click();
+  await page.waitForTimeout(100);
   ok((await page.$$('#arrlist .arow')).length === 1, 'ARRANGE tab: + ADD SECTION');
   await page.selectOption('#slch', '16');
   await page.evaluate(() => { window.__sent0 = []; window.__sent.length = 0; });
@@ -232,7 +240,7 @@ const fakeMidi = () => {
   const zc = fs.readFileSync(await dc.path());
   const sn = [];
   for (let p = 0; p + 30 < zc.length && zc.readUInt32LE(p) === 0x04034b50;) { const n = zc.readUInt16LE(26 + p), len = zc.readUInt32LE(18 + p); sn.push(zc.slice(p + 30, p + 30 + n).toString()); p += 30 + n + len; }
-  ok(sn.length === 8 && sn.every((n) => /^S1 T\d/.test(n)), `each scene as clips: ${sn.length} files (${sn[0]})`);
+  ok(sn.length === 16 && sn.filter((n) => /^S1 T\d/.test(n)).length === 8 && sn.filter((n) => /^S2 T\d/.test(n)).length === 8, `each scene as clips (the stored one and the captured one): ${sn.length} files (${sn[0]})`);
   await page.selectOption('#xwhat', 'pattern');
   await page.click('#xclose');
   await page.click('#arrlist .arow button[data-a="del"]');
