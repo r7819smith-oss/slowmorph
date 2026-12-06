@@ -2739,7 +2739,8 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   test 1 runs (no security block after unzip); test 2 `--list` shows
   `Launchpad Pro MK3 LPProMK3 MIDI/DIN/DAW`, `LCXL3 2 MIDI In/DAW In/To DIN
   Out/To DIN Out 2`, `LOOM-8 FM-1`; test 3 `--demo --out LOOM` plays on the
-  FM1: PASS. **The pad controller is a Launchpad Pro MK3, not a Launchpad X**:
+  FM1: PASS. Roy then reported "All works" for tests 4-8 (FM1); test 9 (30 min)
+  and the timing lines still to come. **The pad controller is a Launchpad Pro MK3, not a Launchpad X**:
   milestone 2 must use the Pro MK3 protocol (PLAN.md to be updated then).
 
 ## Testing without hardware
