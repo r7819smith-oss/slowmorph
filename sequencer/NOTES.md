@@ -2743,6 +2743,19 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   and the timing lines still to come. **The pad controller is a Launchpad Pro MK3, not a Launchpad X**:
   milestone 2 must use the Pro MK3 protocol (PLAN.md to be updated then).
 
+- **M2.1 Launchpad Pro MK3** (2026-12-06): `mac/midi_in.c` (CoreMIDI input
+  by name then unique ID, hot-plug, lock-free ring read by the main loop),
+  `mac/lpp.c` (Programmer mode SysEx, pad/button decoding, RGB LED frame
+  sent as diffs), `mac/lpview.c` (one column per track: bottom pad = mute
+  toggle, pads above = note activity meter). main.c: used automatically
+  with --out/--routing (`--launchpad NAME`, `--no-launchpad`, `--monitor`
+  prints presses); an ActTap Midi before the router records note-ons per
+  track. Back to Live mode and dark pads on exit. Button CC numbers come
+  from the reference and are unchecked: sheet `mac/hardware-sheets/m2-launchpad.md`
+  test L8 collects them. Tests: `tests/test_lpp.c` (Linux), `test_coremidi`
+  virtual source read back + replug (macOS CI). PLAN.md corrected to the
+  Launchpad Pro MK3.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and

@@ -2,11 +2,13 @@
  *
  * Plays a Genvolve set in real time from its own timing thread, to CoreMIDI
  * devices (--out, or per track with --routing) and/or a capture file.
- * Controllers come in milestone 2. See mac/PLAN.md and README.md.
+ * A Launchpad Pro MK3 shows the tracks and mutes them (lpview.h). See
+ * mac/PLAN.md and README.md.
  *
  *   genvolve-live --list
  *   genvolve-live [--demo | --pattern FILE | --style NAME] [--bpm N]
  *                 [--bars N] [--out NAME | --routing FILE] [--capture FILE]
+ *                 [--launchpad NAME | --no-launchpad] [--monitor]
  *                 [--quiet] [--version]
  *
  * --out NAME sends to the first MIDI destination whose name contains NAME
@@ -20,6 +22,11 @@
  * --pattern reads a handheld or browser save (seq4h 1 format) read-only: the
  * file is opened for reading and never written. --bars N stops by itself
  * after N bars (0 = until Ctrl-C). Timing figures go to stderr at the end.
+ *
+ * With --out or --routing, a Launchpad Pro MK3 ("LPProMK3 MIDI", or the
+ * name given to --launchpad) is used when it is there, and picked up when
+ * plugged in later; --no-launchpad leaves it alone. --monitor prints every
+ * pad and button press (to check the button numbers on the real unit).
  */
 #define _GNU_SOURCE
 #include <signal.h>
@@ -28,7 +35,12 @@
 #include <string.h>
 #include <time.h>
 
+#include <stdatomic.h>
+
 #include "host.h"
+#include "lpp.h"
+#include "lpview.h"
+#include "midi_in.h"
 #include "midi_core.h"
 #include "route.h"
 #include "../src/gen.h"
@@ -41,15 +53,36 @@
 static volatile sig_atomic_t quit;
 static void on_signal(int sig) { (void)sig; quit = 1; }
 
+/* Sits between the core and the outputs and notes which tracks play, for
+ * the Launchpad's meters. Runs on the timing thread with the lock held. */
+typedef struct {
+    Midi base;
+    Midi *inner;
+    const Seq *seq;
+    _Atomic uint8_t vel[SEQ_TRACKS];   /* loudest note-on since the main loop last looked */
+} ActTap;
+
+static void tap_send(Midi *m, const uint8_t *msg, int len) {
+    ActTap *a = (ActTap *)m;
+    if (len >= 3 && (msg[0] & 0xF0) == 0x90 && msg[2]) {
+        int ch = msg[0] & 0x0F;
+        for (int t = 0; t < SEQ_TRACKS; t++)
+            if (a->seq->track[t].channel == ch && msg[2] > atomic_load(&a->vel[t])) atomic_store(&a->vel[t], msg[2]);
+    }
+    a->inner->send(a->inner, msg, len);
+}
+
 static void usage(void) {
     fprintf(stderr, "usage: genvolve-live --list\n"
                     "       genvolve-live [--demo | --pattern FILE | --style NAME] [--bpm N] [--bars N]\n"
-                    "                     [--out NAME | --routing FILE] [--capture FILE] [--quiet] [--version]\n");
+                    "                     [--out NAME | --routing FILE] [--capture FILE]\n"
+                    "                     [--launchpad NAME | --no-launchpad] [--monitor] [--quiet] [--version]\n");
 }
 
 int main(int argc, char **argv) {
     const char *pattern = NULL, *style = NULL, *capture = NULL, *outname = NULL, *routing = NULL;
-    int bpm = 0, bars = 0, quiet = 0;
+    const char *lpname = "LPProMK3 MIDI";
+    int bpm = 0, bars = 0, quiet = 0, monitor = 0;
     for (int i = 1; i < argc; i++) {
         if (!strcmp(argv[i], "--pattern") && i + 1 < argc) pattern = argv[++i];
         else if (!strcmp(argv[i], "--demo")) pattern = style = NULL;
@@ -61,6 +94,9 @@ int main(int argc, char **argv) {
         else if (!strcmp(argv[i], "--routing") && i + 1 < argc) routing = argv[++i];
         else if (!strcmp(argv[i], "--list")) return midi_core_list() < 0 ? 1 : 0;
         else if (!strcmp(argv[i], "--quiet")) quiet = 1;
+        else if (!strcmp(argv[i], "--launchpad") && i + 1 < argc) lpname = argv[++i];
+        else if (!strcmp(argv[i], "--no-launchpad")) lpname = NULL;
+        else if (!strcmp(argv[i], "--monitor")) monitor = 1;
         else if (!strcmp(argv[i], "--version")) { printf("genvolve-live %s core %s\n", GV_VERSION, GV_COMMIT); return 0; }
         else { usage(); return 2; }
     }
@@ -141,7 +177,27 @@ int main(int argc, char **argv) {
     }
     Midi *out = routed && cap ? midi_tee_open(&r.base, cap) : routed ? &r.base : cap;
     if (!out) { fprintf(stderr, "genvolve-live: out of memory\n"); return 1; }
-    h.midi = out;
+    static ActTap tap;
+    tap.base.send = tap_send;
+    tap.inner = out;
+    tap.seq = &h.seq;
+    h.midi = &tap.base;
+
+    /* Launchpad Pro MK3: its own output and input, both waiting for it. */
+    Midi *lp_out = NULL;
+    MidiIn *lp_in = NULL;
+    int lp_up = 0;
+    static LppLeds leds;
+    static LpView view;
+    lpp_leds_init(&leds);
+    lpview_init(&view);
+    if (routed && lpname) {
+        char e2[160] = "";
+        lp_out = midi_core_open(lpname, e2, sizeof e2);
+        if (lp_out) lp_in = midi_in_open(lpname, e2, sizeof e2);
+        if (!lp_in && lp_out) { lp_out->close(lp_out); lp_out = NULL; }
+        if (!quiet) fprintf(stderr, "Launchpad: %s\n", lp_in ? midi_in_desc(lp_in) : e2);
+    }
 
     if (!quiet) fprintf(stderr, "genvolve-live %s core %s: %d BPM, %s\n", GV_VERSION, GV_COMMIT, h.seq.bpm,
                         bars ? "stops after the set bars" : "Ctrl-C stops");
@@ -154,11 +210,41 @@ int main(int argc, char **argv) {
 
     if (host_begin(&h) != 0) { fprintf(stderr, "genvolve-live: cannot start the timing thread\n"); return 1; }
     struct timespec nap = {.tv_sec = 0, .tv_nsec = 20000000L};
-    int n = 0;
+    int n = 49;   /* first device check straight away */
+    uint8_t buf[600];
     while (!quit && !atomic_load(&h.finished)) {
         nanosleep(&nap, NULL);
+        if (lp_in) {
+            uint8_t msg[8];
+            int len;
+            LppEvent ev;
+            host_lock(&h);
+            while ((len = midi_in_read(lp_in, msg, sizeof msg)) > 0)
+                if (lpp_parse(msg, len, &ev) != LPP_NONE) {
+                    if (monitor && ev.kind == LPP_PAD)
+                        fprintf(stderr, "pad column %d row %d (note %d) %s, velocity %d\n", ev.x + 1, ev.y + 1, ev.index,
+                                ev.down ? "down" : "up", ev.vel);
+                    else if (monitor)
+                        fprintf(stderr, "button CC %d %s\n", ev.index, ev.down ? "down" : "up");
+                    lpview_press(&view, &h.seq, &ev);
+                }
+            for (int t = 0; t < SEQ_TRACKS; t++) lpview_note(&view, t, atomic_exchange(&tap.vel[t], 0));
+            lpview_draw(&view, &h.seq, &leds);
+            host_unlock(&h);
+            if (lp_up) while ((len = lpp_flush(&leds, buf, sizeof buf)) > 0) lp_out->send(lp_out, buf, len);
+        }
         if (!routed || ++n < 50) continue;   /* about once a second */
         n = 0;
+        if (lp_in) {
+            int now = lp_out->poll(lp_out) && midi_in_poll(lp_in);
+            if (now && !lp_up) {   /* (back) in: Programmer mode, redraw everything */
+                int len = lpp_programmer(buf, 1);
+                lp_out->send(lp_out, buf, len);
+                lpp_leds_resend(&leds);
+            }
+            if (now != lp_up && !quiet) fprintf(stderr, "Launchpad: %s\n", now ? midi_in_desc(lp_in) : "disconnected, waiting");
+            lp_up = now;
+        }
         for (int i = 0; i < r.ndev; i++) {
             RouteDev *d = &r.dev[i];
             int now = d->out->poll(d->out);   /* rescans CoreMIDI; safe without the lock */
@@ -173,6 +259,17 @@ int main(int argc, char **argv) {
         }
     }
     host_end(&h);   /* notes off, All Notes Off, Stop: routed to every device */
+    if (lp_in) {   /* dark pads, back to Live mode */
+        int len;
+        if (lp_up) {
+            lpp_clear(&leds);
+            while ((len = lpp_flush(&leds, buf, sizeof buf)) > 0) lp_out->send(lp_out, buf, len);
+            len = lpp_programmer(buf, 0);
+            lp_out->send(lp_out, buf, len);
+        }
+        midi_in_close(lp_in);
+        lp_out->close(lp_out);
+    }
     if (cap) cap->close(cap);
     if (routed) for (int i = 0; i < r.ndev; i++) r.dev[i].out->close(r.dev[i].out);
     host_print_stats(&h.st, stderr);

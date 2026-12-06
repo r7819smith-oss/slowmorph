@@ -2,7 +2,7 @@
 
 Genvolve for a Mac mini performance rig: the same engine as the handheld and
 browser editions, its own timing thread, and (coming next) CoreMIDI output,
-per-track routing and Launchpad X / Launch Control XL 3 control. The plan is
+per-track routing and Launchpad Pro MK3 / Launch Control XL 3 control. The plan is
 in [PLAN.md](PLAN.md).
 
 **Status: milestone 1 complete in code (needs the Mac mini test).** It plays
@@ -36,6 +36,23 @@ says so. It also does the `xattr` step for you.
 
 Double-clicking `genvolve-live` itself plays to no device: it says
 "Output: none chosen" and lists what it could play to.
+
+## Launchpad Pro MK3
+
+With `--out` or `--routing` (and so with `Play-Genvolve.command`), a
+Launchpad Pro MK3 plugged in by USB is used automatically; it can also be
+plugged in while playing. Genvolve switches it to Programmer mode, and back
+to its normal mode when it stops.
+
+- Each **column** is a track, 1-8 from the left.
+- The **bottom pad** of a column mutes and unmutes that track: bright in the
+  track's colour = playing, dim red = muted.
+- The **pads above** jump up with each note the track plays (taller =
+  louder) and fall back.
+
+`--monitor` prints every pad and button press in Terminal (used to check the
+button numbers on your unit). `--no-launchpad` leaves the Launchpad alone;
+`--launchpad NAME` picks a different port name.
 
 ## Run
 
