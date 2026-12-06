@@ -24,6 +24,8 @@ cat > build/launch/genvolve-live <<'STUB'
 if [ "$1" = "--list" ]; then
     printf ' 1  Elektron Digitone                        id 123\n'
     printf ' 2  FM-1 Loom 8                              id -456\n'
+    printf ' 3  Launchpad Pro MK3 LPProMK3 DAW           id 77\n'
+    printf ' 4  LCXL3 2 DAW In                           id 78\n'
 else
     echo "ARGS: $*"
 fi
@@ -32,8 +34,9 @@ chmod +x build/launch/genvolve-live
 printf '2\n\n' | build/launch/Play-Genvolve.command >build/launch/pick.txt 2>&1
 cat build/launch/pick.txt
 grep -q 'ARGS: --demo --out FM-1 Loom 8' build/launch/pick.txt
-printf '9\n\n' | build/launch/Play-Genvolve.command >build/launch/bad.txt 2>&1 && exit 1
-grep -q 'No device number 9' build/launch/bad.txt
+if grep -qE 'Launchpad|LCXL' build/launch/pick.txt; then echo "controllers listed"; exit 1; fi
+printf '3\n\n' | build/launch/Play-Genvolve.command >build/launch/bad.txt 2>&1 && exit 1
+grep -q 'No device number 3' build/launch/bad.txt
 # The bare binary names its output when none is chosen.
 ./build/genvolve-live --bars 1 --bpm 300 2>build/launch/bare.txt >/dev/null
 grep -q 'Output: none chosen' build/launch/bare.txt

@@ -11,7 +11,9 @@ close() { echo; [ -n "$1" ] && echo "$1"; read -r -p "Press Return to close. " _
 echo "Genvolve Live"
 echo
 # --list prints " N  NAME   id ID" per device.
-LIST=$(./genvolve-live --list 2>&1 | grep -E '^ *[0-9]+  .* id -?[0-9]+$')
+# Controllers (Launchpad, Launch Control XL) are not instruments: hide them.
+LIST=$(./genvolve-live --list 2>&1 | grep -E '^ *[0-9]+  .* id -?[0-9]+$' \
+       | grep -viE 'launchpad|LPPro|LPX|LCXL|launch control')
 if [ -z "$LIST" ]; then
     echo "No MIDI device is connected."
     echo "Plug the instrument in with USB, switch it on, and double-click this again."
