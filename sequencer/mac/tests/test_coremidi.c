@@ -18,12 +18,14 @@ static int fails;
 
 static uint8_t got[4096];
 static _Atomic int ngot;
+static _Atomic int per_dest[4];   /* packets received by destination tag 0-3 */
 
-static MIDIEndpointRef make_dest(MIDIClientRef client, SInt32 uid) {
+static MIDIEndpointRef make_named(MIDIClientRef client, CFStringRef name, SInt32 uid, int tag) {
     MIDIEndpointRef ep = 0;
-    OSStatus r = MIDIDestinationCreateWithProtocol(client, CFSTR("GV Loop Test"), kMIDIProtocol_1_0, &ep,
+    OSStatus r = MIDIDestinationCreateWithProtocol(client, name, kMIDIProtocol_1_0, &ep,
         ^(const MIDIEventList *list, void *src) {
             (void)src;
+            atomic_fetch_add(&per_dest[tag & 3], (int)list->numPackets);
             const MIDIEventPacket *p = &list->packet[0];
             for (UInt32 i = 0; i < list->numPackets; i++) {
                 for (UInt32 w = 0; w < p->wordCount;) {
@@ -41,6 +43,7 @@ static MIDIEndpointRef make_dest(MIDIClientRef client, SInt32 uid) {
     if (r == noErr) MIDIObjectSetIntegerProperty(ep, kMIDIPropertyUniqueID, uid);
     return ep;
 }
+static MIDIEndpointRef make_dest(MIDIClientRef client, SInt32 uid) { return make_named(client, CFSTR("GV Loop Test"), uid, 0); }
 
 static void wait_ms(int ms) { usleep((useconds_t)ms * 1000); }
 
@@ -92,6 +95,24 @@ int main(void) {
 
     m->close(m);
     MIDIEndpointDispose(dest);
+
+    /* two identical units (two FM1s): two outputs with the same name take
+     * different destinations */
+    MIDIEndpointRef t1 = make_named(client, CFSTR("GV Twin"), 0x47565431, 1), t2 = make_named(client, CFSTR("GV Twin"), 0x47565432, 2);
+    wait_ms(300);
+    Midi *ma = midi_core_open("GV Twin", err, sizeof err), *mb = midi_core_open("GV Twin", err, sizeof err);
+    CHECK(ma && mb && ma->poll(ma) == 1 && mb->poll(mb) == 1, "both twins connected");
+    if (ma && mb) {
+        ma->send(ma, on, 3);
+        wait_ms(200);
+        int a1 = atomic_load(&per_dest[1]), a2 = atomic_load(&per_dest[2]);
+        mb->send(mb, on, 3);
+        wait_ms(200);
+        int b1 = atomic_load(&per_dest[1]) - a1, b2 = atomic_load(&per_dest[2]) - a2;
+        CHECK(a1 + a2 == 1 && b1 + b2 == 1 && a1 != b1, "each twin output reaches a different unit (%d %d / %d %d)", a1, a2, b1, b2);
+        ma->close(ma); mb->close(mb);
+    }
+    MIDIEndpointDispose(t1); MIDIEndpointDispose(t2);
     if (fails) { fprintf(stderr, "test_coremidi: %d failure(s)\n", fails); return 1; }
     printf("test_coremidi: all passed\n");
     return 0;

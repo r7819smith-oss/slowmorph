@@ -5,9 +5,9 @@ browser editions, its own timing thread, and (coming next) CoreMIDI output,
 per-track routing and Launchpad X / Launch Control XL 3 control. The plan is
 in [PLAN.md](PLAN.md).
 
-**Status: milestone 1, step 2.** It plays a set in real time to one MIDI
-device (all tracks to it, on their own channels) and/or a capture file.
-Per-track routing to several devices is the next step.
+**Status: milestone 1 complete in code (needs the Mac mini test).** It plays
+a set in real time to one MIDI device (`--out`) or sends each track to its
+own device and channel (`--routing`), and/or writes a capture file.
 
 ## Install on the Mac mini (no Terminal skills needed beyond copy and paste)
 
@@ -47,10 +47,30 @@ If the device is unplugged it waits; plugged back in, it silences any
 hanging notes and sends Start again at the next bar so the device is back in
 time. It finds the same device again by its CoreMIDI ID.
 
+### Several devices: `--routing FILE`
+
+```
+./genvolve-live --style AMBIENT --routing routing.txt
+```
+
+sends each track to its own device and channel. Start from
+[routing-example.txt](routing-example.txt): a `device` line per instrument
+(a short ID, clock on/off, Start/Stop on/off, and part of its name from
+`--list`), then a `track` line per track (device ID and channel, `-` = not
+sent). Two devices may use the same channel (FM1 A and FM1 B both on 1): each
+track still reaches only its own device. If two devices have the same name,
+each `device` line takes a different one; which physical unit is "A" depends
+on the order macOS lists them, so check it once by ear. A device that is
+missing is waited for, never swapped for another; when it appears or comes
+back, its hanging notes are cleared and it gets Start at the next bar, without
+disturbing the others.
+
 Options: `--demo`, `--pattern FILE` (a handheld or browser save; only read,
 never written), `--style NAME` (AMBIENT, DRONE, ...), `--bpm N`, `--bars N`
-(stop by itself after N bars), `--out NAME`, `--capture FILE` (`-` = the
-screen; with `--out` it writes both), `--quiet`, `--version`.
+(stop by itself after N bars), `--out NAME`, `--routing FILE`, `--capture
+FILE` (`-` = the screen; with `--out` or `--routing` it writes both; when
+routed, the capture shows each track on its own channel 1-8 before
+routing), `--quiet`, `--version`.
 
 Digitone (original) settings to check: SETTINGS > MIDI CONFIG > SYNC: clock
 receive and transport receive ON; PORT CONFIG: input from USB (or MIDI+USB);
@@ -67,7 +87,8 @@ tests; they also run on Linux. Needs only the Xcode Command Line Tools
 Files: `main.c` (options, start/stop, reconnect), `host.c` (Seq + timing
 thread), `clock_mac.c` (monotonic clock and absolute sleeps:
 `mach_wait_until` on macOS), `midi_core.c` (CoreMIDI output by name, then by
-unique ID; sends with `MIDISendEventList`), `ump.c` (MIDI 1.0 bytes to
+unique ID; sends with `MIDISendEventList`), `route.c` (per-track routing,
+clock per device, note book), `ump.c` (MIDI 1.0 bytes to
 Universal MIDI Packets), `tests/` (`test_coremidi` runs only on macOS,
 against a virtual destination it makes). The shared engine comes from `../src` and is never changed
 from here.
