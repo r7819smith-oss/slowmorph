@@ -2692,7 +2692,9 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   releases everything; midicheck passes on a live 120 BPM capture; the
   imported file is unchanged. Linux container figures: mean 29-44 us, p99
   80-110 us, worst ~0.4 ms. CI `genvolve-mac.yml`: isolation guard, Linux
-  tests, macOS Intel (`macos-15-intel`) build + tests + checks the binary is
+  tests (strict timing), macOS Intel (`macos-15-intel`) build + tests with
+  timing report-only (`LATENESS=report`: the runner VM's bare sleeps varied
+  from p99 0.4 ms to 50 ms between runs, stalls up to 200 ms) + checks the binary is
   x86_64 with minos 12.0, ad-hoc signed zip `genvolve-live-mac-intel`.
 - M1.2 CoreMIDI output (endpoints by unique ID, hot-plug, `--list`): next.
 - M1.3 per-track routing and per-endpoint clock: after M1.2.

@@ -55,17 +55,15 @@ jobs:
           uname -m
           cc --version
       - name: Build (x86_64, macOS 12.0 minimum) and test
-        # The runner is a virtual machine: the OS sometimes does not wake the
-        # timing thread for tens of ms (seen: p99 3-11 ms, stalls of 23 and
-        # 54 ms, and bare sleeps alone p99 0.4-3 ms, varying run to run), so
-        # lateness is reported, not judged, here and midicheck gets looser
-        # timing bounds. Tick and clock counts, tempo, message order and
-        # note pairing are still checked. The strict timing bounds run in
-        # linux-tests, and the real figures come from the Mac mini sheet.
+        # The runner is a virtual machine whose timers stall: bare sleeps
+        # alone measured p99 0.4 ms in one run and 50 ms in another, with
+        # stalls up to 200 ms. So here timing is reported, not judged
+        # (LATENESS=report): the build, tick and clock counts, note pairing,
+        # the import check and the note-for-note comparison with the
+        # renderer still fail the job. Strict timing runs in linux-tests;
+        # the Mac mini's own figures go on its hardware sheet.
         env:
           LATENESS: report
-          TOL_MS: '15'
-          MAX_MS: '100'
         run: make -C sequencer/mac test
       - name: Check the binary targets Intel and Monterey
         run: |
