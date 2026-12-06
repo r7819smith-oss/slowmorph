@@ -10,8 +10,12 @@
 #include <stdlib.h>
 #include <strings.h>
 
-#include "midi_core.h"
 #include "ump.h"
+
+/* midi_core.c: the shared CoreMIDI client (made on first use), 0 if
+ * unavailable. Declared here, not in midi_core.h, so files that include
+ * the core's headers never see CoreMIDI's types (MacTypes has its own Style). */
+MIDIClientRef midi_core_client(void);
 
 #define RING 4096   /* bytes; each message is stored as length + bytes */
 

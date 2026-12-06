@@ -21,10 +21,4 @@ Midi *midi_core_open(const char *match, char *err, size_t errlen);
  * many, or -1 if CoreMIDI is unavailable. */
 int midi_core_list(void);
 
-#ifdef __APPLE__
-#include <CoreMIDI/CoreMIDI.h>
-/* The shared CoreMIDI client (made on first use), 0 if unavailable. */
-MIDIClientRef midi_core_client(void);
-#endif
-
 #endif
