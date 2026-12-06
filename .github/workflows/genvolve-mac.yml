@@ -1,0 +1,86 @@
+name: Genvolve Live Mac build
+
+# Genvolve Live for the Mac mini (sequencer/mac). Builds an Intel (x86_64)
+# binary for macOS 12 Monterey and up, runs the host tests on macOS and on
+# Linux, and checks that a Mac PR leaves the handheld and browser editions
+# alone (see sequencer/mac/PLAN.md, "Reuse and isolation").
+
+permissions:
+  contents: read
+
+on:
+  push:
+    paths: ['sequencer/mac/**', 'sequencer/src/**', 'sequencer/tools/render.c', '.github/workflows/genvolve-mac.yml']
+  pull_request:
+    paths: ['sequencer/**', '.github/workflows/**']
+  workflow_dispatch:
+
+jobs:
+  isolation:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: A Mac PR must not change the other editions
+        run: |
+          base=${{ github.event.pull_request.base.sha }}
+          files=$(git diff --name-only "$base"...HEAD)
+          echo "$files"
+          if echo "$files" | grep -q '^sequencer/mac/'; then
+            bad=$(echo "$files" | grep -E '^sequencer/(src|web|knulli)/|^\.github/workflows/(seq4h|sequencer-harness|genvolve-web|pages)\.yml$' || true)
+            if [ -n "$bad" ]; then
+              echo "::error::This PR changes sequencer/mac and also:"; echo "$bad"
+              echo "A shared-core or other-edition change needs its own PR and Roy's approval."
+              exit 1
+            fi
+          fi
+          echo "isolation OK"
+
+  linux-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Host tests on Linux
+        run: make -C sequencer/mac test CC=clang
+
+  macos:
+    runs-on: macos-15-intel
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: |
+          sw_vers
+          uname -m
+          cc --version
+      - name: Build (x86_64, macOS 12.0 minimum) and test
+        # The runner is a virtual machine whose timers stall: bare sleeps
+        # alone measured p99 0.4 ms in one run and 50 ms in another, with
+        # stalls up to 200 ms. So here timing is reported, not judged
+        # (LATENESS=report): the build, tick and clock counts, note pairing,
+        # the import check and the note-for-note comparison with the
+        # renderer still fail the job. Strict timing runs in linux-tests;
+        # the Mac mini's own figures go on its hardware sheet.
+        env:
+          LATENESS: report
+        run: make -C sequencer/mac test
+      - name: Check the binary targets Intel and Monterey
+        run: |
+          cd sequencer/mac/build
+          file genvolve-live
+          lipo -archs genvolve-live | grep -qx x86_64
+          otool -l genvolve-live | grep -A3 LC_BUILD_VERSION | tee /dev/stderr | grep -q 'minos 12.0'
+          ./genvolve-live --version
+      - name: Package
+        run: |
+          cd sequencer/mac
+          codesign --force -s - build/genvolve-live
+          mkdir -p dist/genvolve-live
+          cp build/genvolve-live README.md dist/genvolve-live/
+          cd dist && zip -r genvolve-live-mac-intel.zip genvolve-live
+      # The zip keeps the execute bit, which artifacts drop.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: genvolve-live-mac-intel
+          path: sequencer/mac/dist/genvolve-live-mac-intel.zip
