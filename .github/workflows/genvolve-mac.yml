@@ -56,11 +56,14 @@ jobs:
           cc --version
       - name: Build (x86_64, macOS 12.0 minimum) and test
         # The runner is a virtual machine: the OS sometimes does not wake the
-        # timing thread for tens of ms (seen: p99 11 ms, single stalls of
-        # 23 and 54 ms, while bare sleeps measured p99 0.4 ms), so midicheck
-        # gets looser timing bounds here. The order, notes and tempo checks
-        # are unchanged. Real figures come from the Mac mini sheet.
+        # timing thread for tens of ms (seen: p99 3-11 ms, stalls of 23 and
+        # 54 ms, and bare sleeps alone p99 0.4-3 ms, varying run to run), so
+        # lateness is reported, not judged, here and midicheck gets looser
+        # timing bounds. Tick and clock counts, tempo, message order and
+        # note pairing are still checked. The strict timing bounds run in
+        # linux-tests, and the real figures come from the Mac mini sheet.
         env:
+          LATENESS: report
           TOL_MS: '15'
           MAX_MS: '100'
         run: make -C sequencer/mac test
