@@ -84,6 +84,18 @@ static int contains(const char *hay, const char *needle) {
     return 0;
 }
 
+/* Every open output, so that two outputs looking for the same name (two
+ * FM1s) take two different units: a destination another output has already
+ * claimed is skipped when matching by name. Used from the main thread only. */
+#define CORE_MAX 16
+static CoreMidi *g_open[CORE_MAX];
+
+static int claimed_by_other(const CoreMidi *c, SInt32 uid) {
+    for (int i = 0; i < CORE_MAX; i++)
+        if (g_open[i] && g_open[i] != c && g_open[i]->have_uid && g_open[i]->uid == uid) return 1;
+    return 0;
+}
+
 /* The destination to use now: by unique ID if we have one, else by name. */
 static MIDIEndpointRef find(CoreMidi *c, char *name, size_t n) {
     ItemCount count = MIDIGetNumberOfDestinations();
@@ -96,7 +108,7 @@ static MIDIEndpointRef find(CoreMidi *c, char *name, size_t n) {
         MIDIEndpointRef ep = MIDIGetDestination(i);
         if (!ep) continue;
         ep_name(ep, name, n);
-        if (contains(name, c->match)) return ep;
+        if (contains(name, c->match) && !claimed_by_other(c, ep_uid(ep))) return ep;
     }
     return 0;
 }
@@ -153,6 +165,7 @@ static void core_choose(Midi *m, const char *match) {
 
 static void core_close(Midi *m) {
     CoreMidi *c = (CoreMidi *)m;
+    for (int i = 0; i < CORE_MAX; i++) if (g_open[i] == c) g_open[i] = NULL;
     atomic_store(&c->dest, 0);
     MIDIPortDispose(c->port);
     free(c);
@@ -172,6 +185,7 @@ Midi *midi_core_open(const char *match, char *err, size_t errlen) {
     c->base.ports = core_ports;
     c->base.choose = core_choose;
     c->base.close = core_close;
+    for (int i = 0; i < CORE_MAX; i++) if (!g_open[i]) { g_open[i] = c; break; }
     core_choose(&c->base, match);
     if (!atomic_load(&c->dest)) snprintf(err, errlen, "no MIDI destination matches \"%s\" yet", c->match);
     return &c->base;

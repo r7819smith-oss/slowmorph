@@ -1,0 +1,16 @@
+genvolve-live routing 1
+# device ID CLOCK TRANSPORT NAME (part of the name genvolve-live --list shows)
+# CLOCK/TRANSPORT: 1 = send MIDI clock / Start-Stop to it, 0 = don't
+device DT 1 1 Digitone
+device BB 1 1 Blackbox
+device FM1A 1 1 FM-1
+device FM1B 1 1 FM-1 #2
+# track N DEVICE CHANNEL   (- = don't send the track anywhere)
+track 1 DT 1
+track 2 DT 2
+track 3 DT 3
+track 4 BB 10
+track 5 FM1A 1
+track 6 FM1B 1
+track 7 - 7
+track 8 - 8

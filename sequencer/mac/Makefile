@@ -13,7 +13,7 @@ ifeq ($(UNAME),Darwin)
   CFLAGS += -arch $(ARCH) -mmacosx-version-min=$(MACOS_MIN)
 endif
 LDLIBS += -lpthread
-MIDI_SRC := midi_core.c ump.c
+MIDI_SRC := midi_core.c ump.c route.c
 ifeq ($(UNAME),Darwin)
   LDLIBS += -framework CoreMIDI -framework CoreFoundation
   MAC_TESTS := build/test_coremidi
@@ -40,6 +40,10 @@ build/test_host: tests/test_host.c $(HOST) $(CORE) $(HDRS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ tests/test_host.c $(HOST) $(CORE) $(LDLIBS)
 
+build/test_route: tests/test_route.c route.c $(CORE) $(HDRS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ tests/test_route.c route.c $(CORE)
+
 build/test_ump: tests/test_ump.c ump.c ump.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ tests/test_ump.c ump.c
@@ -49,8 +53,9 @@ build/test_coremidi: tests/test_coremidi.c $(MIDI_SRC) $(HDRS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ tests/test_coremidi.c $(MIDI_SRC) $(LDLIBS)
 
-test: build/genvolve-live build/seq4h-render build/test_host build/test_ump $(MAC_TESTS)
+test: build/genvolve-live build/seq4h-render build/test_host build/test_ump build/test_route $(MAC_TESTS)
 	./build/test_ump
+	./build/test_route
 	./build/test_host
 	$(if $(MAC_TESTS),./build/test_coremidi)
 	sh tests/capture_test.sh

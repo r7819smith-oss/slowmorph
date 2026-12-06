@@ -2707,7 +2707,25 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   a virtual destination, unplugs and replugs it by unique ID. The Mac
   workflow now runs on push to main only (plus PRs), to cut duplicate
   emails. Roy's on-device sheet: `mac/hardware-sheets/m1.md` (10 tests).
-- M1.3 per-track routing and per-endpoint clock: after M1.2.
+- **M1.3 per-track routing**: `mac/route.c` (`--routing FILE`, format
+  `genvolve-live routing 1`, see `mac/routing-example.txt`). The host sets
+  track N's channel to N (`route_take_channels`) and the router, a `Midi`
+  between the core and the devices, rewrites it to the track's device and
+  real channel, so FM1 A and FM1 B on the same channel stay apart. Clock /
+  Start-Stop per device; channel messages on no routed track are dropped
+  (counted). Note book per device and channel: a device that appears or comes
+  back gets its notes off + All Notes Off on its channels, then Stop+Start
+  just before the first clock of the next bar, only for that device (the
+  core's `seq_reconnected` would restart every device). Two outputs with the
+  same name claim different units (`midi_core.c` skips a destination another
+  output holds); which unit is A is macOS's listing order, so Roy checks it
+  once. Routing is not yet saved by the app (the unique IDs it finds are
+  session-only); a missing device is waited for, never replaced.
+  Tests: `tests/test_route.c` (same channel to two devices, clock and
+  transport per device, nothing held after stop, reconnect offs and the
+  bar-line Start for one device only, file round trip and 6 bad files);
+  `test_coremidi` adds two same-named virtual destinations. Sheet m1 tests
+  11-14.
 
 ## Testing without hardware
 
