@@ -1,7 +1,9 @@
 # Genvolve (was seq4h) handoff notes
 
-Use this to resume work in a new chat or a Claude Project. For usage and
-controls see [README.md](README.md). The sequencer is on `main`. USB MIDI
+Use this to resume work in a new chat or a Claude Project. For usage start with
+[docs/USER_GUIDE.md](docs/USER_GUIDE.md); for how the code is built and
+extended, [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md); for every control
+see [README.md](README.md). The sequencer is on `main`. USB MIDI
 work continues on `claude/project-thread-pro3ph`; generator/evolution work on
 `claude/project-thread-rg0c0f` (PR #4).
 
@@ -2797,6 +2799,8 @@ Esc = quit. `./seq4h --dump-input` prints the whole map.
 - `src/player.c`: timing thread and lock
 - `src/midi_alsa.c`, `midi_null.c`: MIDI output backends, and MIDI input (raw MIDI of the output's card, or a sequencer port) for M > MODULATION
 - `src/ui.c`: SDL2 interface and built-in 5x7 font
+- `docs/USER_GUIDE.md`, `docs/DEVELOPER_GUIDE.md`: the user and developer guides (2026-12-06). Update them when a user-visible feature or the code structure changes, then rebuild the PDFs with `python3 tools/docs/make_pdf.py OUTDIR` (needs `pip install markdown` and Playwright's Chromium)
+- `tools/docs/make_pdf.py`: guides to PDF
 - `web/`: Genvolve in the browser for Ableton (WebAssembly core, Web MIDI, page); see *Genvolve in the browser*
 - `src/midi_capture.c`: capture-to-file and tee MIDI backends
 - `tools/render.c`: offline renderer (`seq4h-render`)
