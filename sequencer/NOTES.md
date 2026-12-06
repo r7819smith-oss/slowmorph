@@ -2735,6 +2735,12 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   FM1 on Loom-8 instead of the Digitone (sheet m1 note + test 0).
   `tests/launcher_test.sh` checks the no-device path and the picker with a
   stub binary.
+- **First Mac mini results (Roy, 2026-12-06, build a69ed63, FM1 on Loom-8):**
+  test 1 runs (no security block after unzip); test 2 `--list` shows
+  `Launchpad Pro MK3 LPProMK3 MIDI/DIN/DAW`, `LCXL3 2 MIDI In/DAW In/To DIN
+  Out/To DIN Out 2`, `LOOM-8 FM-1`; test 3 `--demo --out LOOM` plays on the
+  FM1: PASS. **The pad controller is a Launchpad Pro MK3, not a Launchpad X**:
+  milestone 2 must use the Pro MK3 protocol (PLAN.md to be updated then).
 
 ## Testing without hardware
 
