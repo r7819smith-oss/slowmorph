@@ -13,6 +13,11 @@ ifeq ($(UNAME),Darwin)
   CFLAGS += -arch $(ARCH) -mmacosx-version-min=$(MACOS_MIN)
 endif
 LDLIBS += -lpthread
+MIDI_SRC := midi_core.c ump.c
+ifeq ($(UNAME),Darwin)
+  LDLIBS += -framework CoreMIDI -framework CoreFoundation
+  MAC_TESTS := build/test_coremidi
+endif
 COMMIT := $(shell git rev-parse --short=7 HEAD 2>/dev/null || echo unknown)
 
 CORE := ../src/engine.c ../src/gen.c ../src/drum.c ../src/mod.c ../src/live.c ../src/midi_capture.c
@@ -21,9 +26,9 @@ HDRS := $(wildcard *.h) $(wildcard ../src/*.h)
 
 all: build/genvolve-live
 
-build/genvolve-live: main.c $(HOST) $(CORE) $(HDRS)
+build/genvolve-live: main.c $(HOST) $(MIDI_SRC) $(CORE) $(HDRS)
 	@mkdir -p build
-	$(CC) $(CFLAGS) -DGV_COMMIT=\"$(COMMIT)\" -o $@ main.c $(HOST) $(CORE) $(LDLIBS)
+	$(CC) $(CFLAGS) -DGV_COMMIT=\"$(COMMIT)\" -o $@ main.c $(HOST) $(MIDI_SRC) $(CORE) $(LDLIBS)
 
 # The handheld's offline renderer, built here from ../tools/render.c, so the
 # capture test can compare the live host note-for-note with it.
@@ -35,8 +40,19 @@ build/test_host: tests/test_host.c $(HOST) $(CORE) $(HDRS)
 	@mkdir -p build
 	$(CC) $(CFLAGS) -o $@ tests/test_host.c $(HOST) $(CORE) $(LDLIBS)
 
-test: build/genvolve-live build/seq4h-render build/test_host
+build/test_ump: tests/test_ump.c ump.c ump.h
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ tests/test_ump.c ump.c
+
+# macOS only: CoreMIDI output against a virtual destination.
+build/test_coremidi: tests/test_coremidi.c $(MIDI_SRC) $(HDRS)
+	@mkdir -p build
+	$(CC) $(CFLAGS) -o $@ tests/test_coremidi.c $(MIDI_SRC) $(LDLIBS)
+
+test: build/genvolve-live build/seq4h-render build/test_host build/test_ump $(MAC_TESTS)
+	./build/test_ump
 	./build/test_host
+	$(if $(MAC_TESTS),./build/test_coremidi)
 	sh tests/capture_test.sh
 
 clean:
