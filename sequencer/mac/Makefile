@@ -59,6 +59,7 @@ test: build/genvolve-live build/seq4h-render build/test_host build/test_ump buil
 	./build/test_host
 	$(if $(MAC_TESTS),./build/test_coremidi)
 	sh tests/capture_test.sh
+	sh tests/launcher_test.sh
 
 clean:
 	rm -rf build
