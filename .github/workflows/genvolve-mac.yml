@@ -10,6 +10,7 @@ permissions:
 
 on:
   push:
+    branches: [main]   # work branches run through their PR only (one email, not two)
     paths: ['sequencer/mac/**', 'sequencer/src/**', 'sequencer/tools/render.c', '.github/workflows/genvolve-mac.yml']
   pull_request:
     paths: ['sequencer/**', '.github/workflows/**']

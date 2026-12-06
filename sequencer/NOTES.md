@@ -2696,7 +2696,17 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   timing report-only (`LATENESS=report`: the runner VM's bare sleeps varied
   from p99 0.4 ms to 50 ms between runs, stalls up to 200 ms) + checks the binary is
   x86_64 with minos 12.0, ad-hoc signed zip `genvolve-live-mac-intel`.
-- M1.2 CoreMIDI output (endpoints by unique ID, hot-plug, `--list`): next.
+- **M1.2 CoreMIDI output**: `mac/midi_core.c` (`--list`, `--out NAME`):
+  destination found by name substring, then followed by CoreMIDI unique ID
+  (name again if the ID is gone); client on its own CFRunLoop thread; poll()
+  rescans about once a second without the host lock (endpoint swapped
+  atomically); back after an unplug = `seq_reconnected` (panic, Start at the
+  next bar). Sends with `MIDISendEventList` (macOS 11+) via `mac/ump.c`
+  (MIDI 1.0 bytes to UMP, SysEx as type 3; `tests/test_ump.c` on Linux).
+  `tests/test_coremidi.c` (macOS CI only) loops notes, clock and SysEx through
+  a virtual destination, unplugs and replugs it by unique ID. The Mac
+  workflow now runs on push to main only (plus PRs), to cut duplicate
+  emails. Roy's on-device sheet: `mac/hardware-sheets/m1.md` (10 tests).
 - M1.3 per-track routing and per-endpoint clock: after M1.2.
 
 ## Testing without hardware
