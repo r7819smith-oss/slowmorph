@@ -5,7 +5,8 @@ https://claude.ai/artifact/AKUYS6NFDY4oS7iNsPS2A2 . Source brief: Roy's
 *Genvolve Live development plan* (6 Dec 2026). Nothing is built yet; this is
 the phase 0 deliverable the brief asks for.
 
-Target: 2014 Intel Mac mini, macOS 12 Monterey, Launchpad X, Launch Control
+Target: 2014 Intel Mac mini, macOS 12 Monterey, Launchpad Pro MK3 (the brief
+said Launchpad X), Launch Control
 XL 3, external instruments (Digitone first, then Blackbox 2, FM1 A and FM1 B).
 
 ## Summary
@@ -83,7 +84,7 @@ sequencer/mac/
   midi_core.c/.h        CoreMIDI client: endpoints by unique ID, hot-plug, send
   route.c/.h            track -> endpoint + channel, clock fan-out, note book
   profile.c/.h          device profiles (versioned text), validation
-  ctl_launchpad.c/.h    Launchpad X: programmer mode, pads, LEDs
+  lpp.c/.h lpview.c/.h  Launchpad Pro MK3: programmer mode, pads, LEDs, views
   ctl_lcxl3.c/.h        Launch Control XL 3: DAW mode, faders, encoders, screen
   perform.c/.h          musical actions: regenerate, lock, mute, evolve, scenes
   store.c/.h            Mac state folder, import of handheld files by copy
@@ -98,10 +99,18 @@ State: `~/Library/Application Support/Genvolve Live/`.
 
 ## Controllers (from Novation programmer references; unverified on hardware)
 
-Launchpad X: ports "LPX DAW" and "LPX MIDI"; Programmer mode
-`F0 00 20 29 02 0C 0E 01 F7` (`...0E 00 F7` back to Live); pads notes 11-88;
-top row and right column send CCs (numbers to confirm); LED = note on ch 1
-static / ch 2 flash / ch 3 pulse, velocity = palette colour; RGB SysEx `03`.
+**Correction (6 Dec 2026, from Roy's `--list`): the pad controller is a
+Launchpad Pro MK3, not a Launchpad X.** Launchpad Pro MK3 (programmer
+reference LPP3_prog_ref_guide_200415): ports "LPProMK3 MIDI", "LPProMK3
+DIN", "LPProMK3 DAW"; Programmer mode `F0 00 20 29 02 0E 0E 01 F7` (`...0E
+00 F7` back to Live; it always boots in Live); grid notes 11-88; buttons
+send CCs (top 91-98, left 10-80, right 19-89, under the grid 101-108 and
+1-8, Shift 90; to confirm with `--monitor`); LED = note/CC on ch 1 static /
+ch 2 flash / ch 3 pulse with a palette colour, or RGB SysEx `03` (type 03,
+index, R, G, B 0-127, up to 106 per message). Pads are velocity sensitive
+with aftertouch. Being bigger than the X, it has a full ring of buttons
+(left column, two rows under the grid), so the page and shift functions
+below have room.
 
 Launch Control XL 3: ports MIDI, DAW, To DIN Out, To DIN Out 2; DAW mode
 `9F 0C 7F`; faders CC 5-12 and encoders CC 13-36 on ch 16, buttons ch 1;
@@ -128,7 +137,7 @@ red, locked amber, queued flashing, playing pulsing; brightness differs too.
 MIDI: Digitone model/firmware, USB port name, Overbridge and receive
 settings; Blackbox 2 firmware, port name, pad/channel map; whether two FM1s
 show distinct CoreMIDI unique IDs; powered hub (Mac mini has 4 USB-A, six
-devices); whether LCXL 3 To DIN Out works in DAW mode; Launchpad X button
+devices); whether LCXL 3 To DIN Out works in DAW mode; Launchpad Pro MK3 button
 CCs; is any device ever clock master; soak thresholds (start: jitter < 1 ms,
 zero missed ticks).
 

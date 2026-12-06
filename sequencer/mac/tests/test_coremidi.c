@@ -10,6 +10,7 @@
 #include <unistd.h>
 
 #include "../midi_core.h"
+#include "../midi_in.h"
 #include "../ump.h"
 
 static int fails;
@@ -44,6 +45,23 @@ static MIDIEndpointRef make_named(MIDIClientRef client, CFStringRef name, SInt32
     return ep;
 }
 static MIDIEndpointRef make_dest(MIDIClientRef client, SInt32 uid) { return make_named(client, CFSTR("GV Loop Test"), uid, 0); }
+
+/* A virtual source, as a controller would be (the Launchpad's MIDI out). */
+static MIDIEndpointRef make_src(MIDIClientRef client, SInt32 uid) {
+    MIDIEndpointRef ep = 0;
+    MIDISourceCreateWithProtocol(client, CFSTR("GV Pad Test"), kMIDIProtocol_1_0, &ep);
+    if (ep) MIDIObjectSetIntegerProperty(ep, kMIDIPropertyUniqueID, uid);
+    return ep;
+}
+
+static void src_send(MIDIEndpointRef src, const uint8_t *msg, int len) {
+    uint32_t w[8];
+    int n = ump_pack(msg, len, w, 8);
+    union { MIDIEventList list; uint8_t raw[256]; } buf;
+    MIDIEventPacket *p = MIDIEventListInit(&buf.list, kMIDIProtocol_1_0);
+    p = MIDIEventListAdd(&buf.list, sizeof buf, p, 0, (ByteCount)n, w);
+    if (p) MIDIReceivedEventList(src, &buf.list);
+}
 
 static void wait_ms(int ms) { usleep((useconds_t)ms * 1000); }
 
@@ -113,6 +131,39 @@ int main(void) {
         ma->close(ma); mb->close(mb);
     }
     MIDIEndpointDispose(t1); MIDIEndpointDispose(t2);
+
+    /* input (controllers): a virtual source, read back through midi_in; it
+     * waits while the source is gone and finds it again by unique ID */
+    const SInt32 suid = 0x47565031;   /* "GVP1" */
+    MIDIEndpointRef src = make_src(client, suid);
+    wait_ms(300);
+    MidiIn *in = midi_in_open("gv pad", err, sizeof err);
+    CHECK(in != NULL, "input open: %s", err);
+    if (in) {
+        CHECK(midi_in_poll(in) == 1, "input connected (%s)", midi_in_desc(in));
+        wait_ms(200);
+        const uint8_t pad[] = {0x90, 11, 90}, cc[] = {0xB0, 91, 127};
+        src_send(src, pad, 3); src_send(src, cc, 3);
+        wait_ms(300);
+        uint8_t msg[8];
+        int l1 = midi_in_read(in, msg, sizeof msg);
+        CHECK(l1 == 3 && !memcmp(msg, pad, 3), "pad note read back (%d)", l1);
+        int l2 = midi_in_read(in, msg, sizeof msg);
+        CHECK(l2 == 3 && !memcmp(msg, cc, 3), "button CC read back (%d)", l2);
+        CHECK(midi_in_read(in, msg, sizeof msg) == 0, "nothing more queued");
+        MIDIEndpointDispose(src);
+        wait_ms(300);
+        CHECK(midi_in_poll(in) == 0, "input still connected after unplug");
+        src = make_src(client, suid);
+        wait_ms(300);
+        CHECK(midi_in_poll(in) == 1, "input not found again (%s)", midi_in_desc(in));
+        wait_ms(200);
+        src_send(src, pad, 3);
+        wait_ms(300);
+        CHECK(midi_in_read(in, msg, sizeof msg) == 3, "input works after replug");
+        midi_in_close(in);
+    }
+    MIDIEndpointDispose(src);
     if (fails) { fprintf(stderr, "test_coremidi: %d failure(s)\n", fails); return 1; }
     printf("test_coremidi: all passed\n");
     return 0;

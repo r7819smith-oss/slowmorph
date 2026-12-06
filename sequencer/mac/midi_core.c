@@ -191,6 +191,8 @@ Midi *midi_core_open(const char *match, char *err, size_t errlen) {
     return &c->base;
 }
 
+MIDIClientRef midi_core_client(void) { return client_ok() ? g_client : 0; }
+
 int midi_core_list(void) {
     if (!client_ok()) { fprintf(stderr, "CoreMIDI is not available (%d)\n", (int)g_client_err); return -1; }
     ItemCount count = MIDIGetNumberOfDestinations();
