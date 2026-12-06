@@ -10,9 +10,16 @@ An eight-track step sequencer for the Anbernic RG40XX-V running Knulli. It sends
 MIDI to an M-VAVE FM1 running Felucca firmware (or any other MIDI device). It is inspired by [SEQ-4](https://github.com/devrvega/SEQ-4) but shares
 no code with it.
 
-**State:** the engine, UI and timing run and are tested on a desktop Linux
-machine. The ALSA MIDI output compiles but has **not been run against real
-MIDI hardware**, and nothing has been run on the RG40XX-V yet.
+**State:** runs on Roy's RG40XX-V under Knulli and drives an FM1 running
+Felucca over USB (hardware-tested since November 2026; see NOTES.md for what
+each build was tested with). The browser version runs in Chrome/Edge for
+Ableton.
+
+**Guides:** start with the [user guide](docs/USER_GUIDE.md) (install,
+connecting the FM1, the pages, making and evolving patterns, the browser
+version). How the code fits together and how to extend it is in the
+[developer guide](docs/DEVELOPER_GUIDE.md). Both are also made as PDFs by
+`tools/docs/make_pdf.py`. This README is the full reference.
 
 ## Features
 
@@ -743,7 +750,7 @@ as quoted to me; I could not open the wiki myself):
   from internal, USB or TRS. It also responds to track CCs (5 glide, 7 level,
   10 pan, 71 resonance, 72/73/75 release/attack/decay, 74 brightness,
   91/93/94 reverb/chorus/delay sends) and Program Change (loads a track's
-  sound by its preset number). Genvolve does not send CCs or Program Change yet.
+  sound by its preset number). Genvolve sends CCs from M > MODULATION; it does not send Program Change yet.
 - Each Felucca track has a voice mode (EDIT > VOICE, `VCE`: POLY, MONO, LEG,
   UNI). For Genvolve's POLY tracks set it to **POLY**, or the FM1 plays only one
   note of each chord. In POLY most engines play up to 8 notes per track (FM6
