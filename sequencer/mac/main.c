@@ -123,6 +123,17 @@ int main(int argc, char **argv) {
                 else fprintf(stderr, "T%d -> %s ch %d (%s)\n", t + 1, r.dev[d].id, r.track_ch[t] + 1, r.dev[d].out->desc);
             }
     }
+    if (!routed && !capture && !quiet) {
+        /* Started with no output chosen (e.g. double-clicked): say so, and
+         * show what it could play to, instead of sitting silent. */
+        fprintf(stderr, "Output: none chosen, so no MIDI device plays (the set is written to this screen).\n"
+                        "To play a device, double-click Play-Genvolve.command, or run\n"
+                        "  ./genvolve-live --demo --out Digitone\n"
+                        "MIDI devices this Mac can send to:\n");
+        fflush(stderr);
+        midi_core_list();
+        fflush(stdout);
+    }
     Midi *cap = NULL;
     if (capture || !routed) {
         cap = midi_capture_open(capture ? capture : "-", 0, NULL, err, sizeof err);

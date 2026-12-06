@@ -2726,6 +2726,15 @@ builds the Intel app and Roy copies it across (`mac/README.md`).
   bar-line Start for one device only, file round trip and 6 bad files);
   `test_coremidi` adds two same-named virtual destinations. Sheet m1 tests
   11-14.
+- **Double-click launcher** (2026-12-06, after Roy double-clicked the binary
+  and it sat silent with no output chosen): `mac/Play-Genvolve.command`
+  (in the zip) lists the MIDI devices, asks for a number (uses the only one
+  if there is one), clears quarantine and runs `--demo --out NAME`; with
+  nothing connected it says so and waits for Return. The bare binary now
+  prints "Output: none chosen" plus the device list. Roy may test with an
+  FM1 on Loom-8 instead of the Digitone (sheet m1 note + test 0).
+  `tests/launcher_test.sh` checks the no-device path and the picker with a
+  stub binary.
 
 ## Testing without hardware
 

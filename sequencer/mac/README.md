@@ -22,8 +22,20 @@ own device and channel (`--routing`), and/or writes a capture file.
    cd ~/genvolve-live && xattr -dr com.apple.quarantine . && ./genvolve-live --version
    ```
 
-   The `xattr` part tells macOS the downloaded program is allowed to run. It
+   (Or skip this and use `Play-Genvolve.command`, below.) The `xattr` part tells macOS the downloaded program is allowed to run. It
    prints `genvolve-live 0.1 core <commit>`.
+
+## The easy way: double-click `Play-Genvolve.command`
+
+In the `genvolve-live` folder, double-click **Play-Genvolve.command** (if
+macOS won't open it the first time, right-click it and choose Open). A
+Terminal window lists the MIDI devices the Mac can see; type the number of
+the instrument (Digitone, FM1, ...) and press Return. It plays the demo set,
+tracks 1-4 on MIDI channels 1-4. Ctrl-C stops. With nothing plugged in it
+says so. It also does the `xattr` step for you.
+
+Double-clicking `genvolve-live` itself plays to no device: it says
+"Output: none chosen" and lists what it could play to.
 
 ## Run
 

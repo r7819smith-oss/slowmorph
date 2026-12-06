@@ -78,7 +78,7 @@ jobs:
           cd sequencer/mac
           codesign --force -s - build/genvolve-live
           mkdir -p dist/genvolve-live
-          cp build/genvolve-live README.md dist/genvolve-live/
+          cp build/genvolve-live Play-Genvolve.command README.md dist/genvolve-live/
           cd dist && zip -r genvolve-live-mac-intel.zip genvolve-live
       # The zip keeps the execute bit, which artifacts drop.
       - uses: actions/upload-artifact@v4
