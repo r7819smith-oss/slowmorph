@@ -2659,6 +2659,23 @@ first non-custom scene k where every track has slot k free and no custom
 scene uses slot k, stores there and sets the on mask from
 seq_track_audible.
 
+## Genvolve Live for the Mac mini (phase 0 audit, 2026-12-06; nothing built yet)
+
+Roy's brief (6 Dec 2026): a hardware-first Genvolve on his 2014 Intel Mac
+mini (Monterey) with a Launchpad X and Launch Control XL 3, driving a
+Digitone, then Blackbox 2 and two FM1s. Rules from the brief: the handheld
+and browser editions must not change; isolate Mac code; no BIOME or
+SuperCollider dependency; must run with no screen, network or phone.
+
+The phase 0 audit is `mac/PLAN.md` (working copy with diagram:
+https://claude.ai/artifact/AKUYS6NFDY4oS7iNsPS2A2). Baseline `main` at
+`35145ce`. Proposal: native C host in `sequencer/mac/` (CoreMIDI, macOS
+timing thread, per-track routing by private internal channel so two FM1s on
+the same channel stay apart), core compiled read-only, CI guard against
+changes to `src/`, `web/`, `knulli/`. Milestone 1 = Digitone playback from
+Terminal with timing logs. Waiting on Roy: code location, Digitone model,
+build machine, LCXL 3 confirmation.
+
 ## Testing without hardware
 
 `make check` runs the whole hardware-free harness (`tests/harness.sh`) and
@@ -2818,3 +2835,4 @@ Esc = quit. `./seq4h --dump-input` prints the whole map.
 - `knulli/SHOW-BUTTONS.sh`: Ports entry that starts Genvolve with button codes shown
 - `knulli/USB-MIDI-CHECK.sh`: USB/MIDI diagnostic for the device
 - `knulli/build.sh`, `knulli/Dockerfile`: aarch64 cross-build and packaging
+- `mac/PLAN.md`: Genvolve Live (Mac mini) phase 0 audit and milestone 1 test plan
