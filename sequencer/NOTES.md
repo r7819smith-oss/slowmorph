@@ -2673,8 +2673,29 @@ https://claude.ai/artifact/AKUYS6NFDY4oS7iNsPS2A2). Baseline `main` at
 timing thread, per-track routing by private internal channel so two FM1s on
 the same channel stay apart), core compiled read-only, CI guard against
 changes to `src/`, `web/`, `knulli/`. Milestone 1 = Digitone playback from
-Terminal with timing logs. Waiting on Roy: code location, Digitone model,
-build machine, LCXL 3 confirmation.
+Terminal with timing logs. Roy's answers (2026-12-06): code in
+`sequencer/mac/` on main; original Digitone (1); Launch Control XL mk3. The
+Mac mini cannot be linked to Claude (the desktop app needs macOS 13+), so CI
+builds the Intel app and Roy copies it across (`mac/README.md`).
+
+### Milestone 1 progress
+
+- **M1.1 host skeleton** (`genvolve-live`, PR after 80): `mac/host.c` timing
+  thread (absolute deadlines; `mach_wait_until` and a time-constraint thread
+  policy on macOS, `clock_nanosleep` + SCHED_FIFO on Linux; > 50 ms behind =
+  skip, not burst), lateness histogram (mean, p99, worst), MIDI to a capture
+  file (`src/midi_capture.c`, reused read-only). `--pattern` only reads.
+  Tests (`make -C mac test`, Linux and macOS): the live host sends exactly
+  the same messages as `seq4h-render` for demo, AMBIENT, drums.pat and
+  eight.pat (8 bars at 300 BPM); 2 bars at 300 BPM = 768 ticks, 192 clocks,
+  clock span within 2%, p99 lateness <= 5 ms, no hanging notes; stop mid-bar
+  releases everything; midicheck passes on a live 120 BPM capture; the
+  imported file is unchanged. Linux container figures: mean 29-44 us, p99
+  80-110 us, worst ~0.4 ms. CI `genvolve-mac.yml`: isolation guard, Linux
+  tests, macOS Intel (`macos-15-intel`) build + tests + checks the binary is
+  x86_64 with minos 12.0, ad-hoc signed zip `genvolve-live-mac-intel`.
+- M1.2 CoreMIDI output (endpoints by unique ID, hot-plug, `--list`): next.
+- M1.3 per-track routing and per-endpoint clock: after M1.2.
 
 ## Testing without hardware
 
@@ -2836,3 +2857,4 @@ Esc = quit. `./seq4h --dump-input` prints the whole map.
 - `knulli/USB-MIDI-CHECK.sh`: USB/MIDI diagnostic for the device
 - `knulli/build.sh`, `knulli/Dockerfile`: aarch64 cross-build and packaging
 - `mac/PLAN.md`: Genvolve Live (Mac mini) phase 0 audit and milestone 1 test plan
+- `mac/`: Genvolve Live (Mac mini): `main.c`, `host.c`, `clock_mac.c`, `Makefile`, `tests/`, `README.md` (install on the Mac mini); CI `genvolve-mac.yml`
