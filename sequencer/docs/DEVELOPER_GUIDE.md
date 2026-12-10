@@ -3,7 +3,7 @@
 How Genvolve is built, how the pieces fit together, and how to add to it
 without breaking the handheld, the browser version or anyone's saved files.
 
-For how to *use* Genvolve see [USER_GUIDE.md](USER_GUIDE.md); for every page
+New here? Start with [HANDOVER.md](HANDOVER.md). For how to *use* Genvolve see [USER_GUIDE.md](USER_GUIDE.md); for every page
 and button see [README.md](../README.md); for decisions, test results and
 the hardware checklists see [NOTES.md](../NOTES.md). Keep NOTES.md up to date
 with every change (it is the project's running record).
