@@ -4,7 +4,7 @@
     pip install markdown            # once
     python3 tools/docs/make_pdf.py OUTDIR
 
-Writes OUTDIR/Genvolve-User-Guide.pdf and OUTDIR/Genvolve-Developer-Guide.pdf
+Writes OUTDIR/Genvolve-User-Guide.pdf, Genvolve-Developer-Guide.pdf and Genvolve-Handover.pdf
 with headless Chromium (Playwright). Links to other repo files become GitHub
 links; links inside a guide stay clickable in the PDF.
 """
@@ -15,7 +15,8 @@ import markdown
 HERE = pathlib.Path(__file__).resolve().parents[2]          # sequencer/
 REPO = "https://github.com/r7819smith-oss/slowmorph/blob/main/sequencer/"
 GUIDES = [("docs/USER_GUIDE.md", "Genvolve-User-Guide.pdf"),
-          ("docs/DEVELOPER_GUIDE.md", "Genvolve-Developer-Guide.pdf")]
+          ("docs/DEVELOPER_GUIDE.md", "Genvolve-Developer-Guide.pdf"),
+          ("docs/HANDOVER.md", "Genvolve-Handover.pdf")]
 
 CSS = """
 @page { size: A4; margin: 16mm 15mm 18mm 15mm; }
@@ -39,8 +40,9 @@ hr { border: 0; border-top: 1px solid #cfd8d5; margin: 5mm 0; }
 def to_html(md_text, title):
     md_text = re.sub(r"\]\((\.\./)?(README\.md|NOTES\.md)(#[^)]*)?\)",
                      lambda m: "](" + REPO + m.group(2) + (m.group(3) or "") + ")", md_text)
-    md_text = re.sub(r"\]\(((USER|DEVELOPER)_GUIDE\.md|ableton-starter-pack\.md)\)",
+    md_text = re.sub(r"\]\(((USER|DEVELOPER)_GUIDE\.md|HANDOVER\.md|ableton-starter-pack\.md)\)",
                      lambda m: "](" + REPO + "docs/" + m.group(1) + ")", md_text)
+    md_text = re.sub(r"\]\(\.\./(mac/[^)]+)\)", lambda m: "](" + REPO + m.group(1) + ")", md_text)
     body = markdown.markdown(md_text, extensions=["tables", "fenced_code", "toc"],
                              extension_configs={"toc": {"slugify": slug}})
     stamp = datetime.date.today().strftime("%-d %B %Y")

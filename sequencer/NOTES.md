@@ -1,5 +1,10 @@
 # Genvolve (was seq4h) handoff notes
 
+**10 December 2026: development moved from Claude to OpenAI Codex.** Start
+with [docs/HANDOVER.md](docs/HANDOVER.md) (status, hardware facts, Roy's
+rules, open items); `AGENTS.md` at the repo root points there. State at
+handover: `main` at `8aa5601` (PR 85), no open PRs.
+
 Use this to resume work in a new chat or a Claude Project. For usage start with
 [docs/USER_GUIDE.md](docs/USER_GUIDE.md); for how the code is built and
 extended, [docs/DEVELOPER_GUIDE.md](docs/DEVELOPER_GUIDE.md); for every control
